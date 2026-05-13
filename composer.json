@@ -1,0 +1,12 @@
+{
+    "name": "tirian/framework",
+    "autoload": {
+        "psr-4": {
+            "Tirian\\": "src/"
+        }
+    },
+    "require": {
+        "php": ">=8.1",
+        "bramus/router": "^1.6"
+    }
+}
