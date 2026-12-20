@@ -1,0 +1,42 @@
+<?php
+
+namespace Tirian\Harmony\Commands;
+
+use RuntimeException;
+use Tirian\Harmony\HarmonyCommand;
+
+class Init extends HarmonyCommand
+{
+    public static $description = "scaffold a site in the current folder, existing files are kept: init [--react] [--framework <path>] [--no-install]";
+    public static $allowInvalidConfig = true;
+
+    function Run($params)
+    {
+        $react = false;
+        $install = true;
+        $framework = "";
+
+        for ($i = 0; $i < count($params); $i++) {
+            $param = $params[$i];
+            if ($param == "--react") {
+                $react = true;
+            } elseif ($param == "--no-install") {
+                $install = false;
+            } elseif ($param == "--framework") {
+                $i++;
+                if (!isset($params[$i])) {
+                    throw new RuntimeException("--framework needs a path");
+                }
+                $framework = realpath($params[$i]);
+                if ($framework === false) {
+                    throw new RuntimeException("Framework path " . $params[$i] . " does not exist");
+                }
+            } else {
+                throw new RuntimeException("Unknown option $param");
+            }
+        }
+
+        $target = getcwd();
+        return NewSite::Build($target, basename($target), $react, $framework, $install);
+    }
+}

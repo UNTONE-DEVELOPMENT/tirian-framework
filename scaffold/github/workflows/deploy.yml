@@ -1,0 +1,35 @@
+name: deploy
+
+on:
+  push:
+    tags:
+      - "*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          tools: composer
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: composer install --no-dev --optimize-autoloader --no-interaction
+
+      - run: npm ci
+        working-directory: frontend
+
+      - run: php harmony build --artifact
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-bundle
+          path: app.tar.gz

@@ -1,0 +1,35 @@
+{
+    "name": "tirian",
+    "version": "0.1.0",
+    "description": "frontend half of the tirian php framework",
+    "type": "module",
+    "license": "ISC",
+    "files": [
+        "src",
+        "vite.config.js"
+    ],
+    "exports": {
+        ".": "./src/index.js",
+        "./utils": "./src/utils/index.js",
+        "./ui": "./src/ui/index.js",
+        "./elements/*": "./src/elements/*",
+        "./react": "./src/react/index.js",
+        "./requests": "./src/requests.js",
+        "./vite": "./src/vite/index.js",
+        "./vite.config": "./vite.config.js",
+        "./css/*": "./src/css/*",
+        "./package.json": "./package.json"
+    },
+    "sideEffects": [
+        "*.css",
+        "./src/elements/*"
+    ],
+    "peerDependencies": {
+        "vite": ">=6"
+    },
+    "peerDependenciesMeta": {
+        "vite": {
+            "optional": true
+        }
+    }
+}

@@ -1,0 +1,268 @@
+<?php
+
+namespace Tirian\Database;
+
+use mysqli;
+use mysqli_sql_exception;
+use RuntimeException;
+use Tirian\Config\FrameworkConfig;
+use Tirian\Debug\Timings;
+
+// shared by every site, keep these method names as they are
+class Connection
+{
+    private static ?mysqli $connection = null;
+    // set by the Memcache plugin, get returns false on a miss
+    private static $cacheGet = null;
+    private static $cacheSet = null;
+
+    static function SetCache(callable $get, callable $set)
+    {
+        self::$cacheGet = $get;
+        self::$cacheSet = $set;
+    }
+
+    // raw mysqli, connects on first use
+    static function getConnection(): mysqli
+    {
+        if (self::$connection === null) {
+            self::Connect();
+        }
+        return self::$connection;
+    }
+
+    private static function Connect()
+    {
+        $host = FrameworkConfig::Get("DB_HOST");
+        $name = FrameworkConfig::Get("DB_NAME");
+        if ($host == "" || $name == "") {
+            throw new RuntimeException("Database is not configured, set DB_HOST, DB_USER, DB_PASS and DB_NAME in .env");
+        }
+
+        mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
+        try {
+            self::$connection = new mysqli("p:" . $host, FrameworkConfig::Get("DB_USER"), FrameworkConfig::Get("DB_PASS"), $name);
+        } catch (mysqli_sql_exception $e) {
+            throw new RuntimeException("Could not connect to the database: " . $e->getMessage(), 0, $e);
+        }
+        self::$connection->set_charset("utf8mb4");
+    }
+
+    // runs a mysqli call, retries once on a new connection when the server went away
+    private static function WithReconnect(callable $call)
+    {
+        try {
+            return $call();
+        } catch (mysqli_sql_exception $e) {
+            if (!self::GoneAway($e)) {
+                throw $e;
+            }
+            self::$connection = null;
+            self::Connect();
+            return $call();
+        }
+    }
+
+    private static function GoneAway(mysqli_sql_exception $e)
+    {
+        if (str_contains($e->getMessage(), "gone away")) {
+            return true;
+        }
+        // 2006 gone away, 2013 lost connection during query
+        return $e->getCode() == 2006 || $e->getCode() == 2013;
+    }
+
+    private static function Timing($query)
+    {
+        $timing = new Timings("query");
+        $timing->SetDescription("<pre>" . e($query) . "</pre>");
+        return $timing;
+    }
+
+    private static function CacheFetch($key)
+    {
+        if (self::$cacheGet === null) {
+            return null;
+        }
+        $hit = call_user_func(self::$cacheGet, $key);
+        if ($hit === false || $hit === null) {
+            return null;
+        }
+        return json_decode($hit, true);
+    }
+
+    private static function CacheStore($key, $rows, $seconds)
+    {
+        if (self::$cacheSet === null) {
+            return;
+        }
+        call_user_func(self::$cacheSet, $key, json_encode($rows), $seconds);
+    }
+
+    public static function execSelect($strQuery, $strTypes, $colVariables, $cacheKey = "", $cacheLength = 0): array
+    {
+        // empty key = no cache, null key = build one from the query
+        if ($cacheKey === null) {
+            $cacheKey = base64_encode($strQuery . $strTypes . json_encode($colVariables));
+        }
+
+        if (count($colVariables) == 0) {
+            return self::execSimpleSelect($strQuery, $cacheKey, $cacheLength);
+        }
+
+        $finalKey = null;
+        if ($cacheLength > 0 && $cacheKey != "") {
+            $finalKey = $cacheKey . hash("sha256", json_encode($colVariables)) . "t" . $cacheLength;
+            $cached = self::CacheFetch($finalKey);
+            if ($cached !== null) {
+                return $cached;
+            }
+        }
+
+        $timing = self::Timing($strQuery);
+        $rows = self::WithReconnect(function () use ($strQuery, $strTypes, $colVariables) {
+            $stmt = self::getConnection()->prepare($strQuery);
+            $stmt->bind_param($strTypes, ...$colVariables);
+            $stmt->execute();
+            $result = $stmt->get_result();
+            $rows = [];
+            if ($result !== false) {
+                $rows = $result->fetch_all(MYSQLI_ASSOC);
+            }
+            $stmt->close();
+            return $rows;
+        });
+        $timing->Finish();
+
+        if ($finalKey !== null) {
+            self::CacheStore($finalKey, $rows, $cacheLength);
+        }
+        return $rows;
+    }
+
+    public static function execSimpleSelect($strQuery, $cacheKey = "", $cacheLength = 0): ?array
+    {
+        $finalKey = null;
+        if ($cacheLength > 0 && $cacheKey != "") {
+            $finalKey = $cacheKey . "t" . $cacheLength;
+            $cached = self::CacheFetch($finalKey);
+            if ($cached !== null) {
+                return $cached;
+            }
+        }
+
+        $timing = self::Timing($strQuery);
+        $rows = self::WithReconnect(function () use ($strQuery) {
+            $result = self::getConnection()->query($strQuery);
+            if (!($result instanceof \mysqli_result)) {
+                return [];
+            }
+            $rows = $result->fetch_all(MYSQLI_ASSOC);
+            $result->free();
+            return $rows;
+        });
+        $timing->Finish();
+
+        if ($finalKey !== null) {
+            self::CacheStore($finalKey, $rows, $cacheLength);
+        }
+        return $rows;
+    }
+
+    // calls $callback($row) for every row without collecting them, return false from it to stop
+    public static function execSelectStream($strQuery, $strTypes, $colVariables, callable $callback): void
+    {
+        $timing = self::Timing($strQuery);
+
+        if (count($colVariables) == 0) {
+            $result = self::WithReconnect(function () use ($strQuery) {
+                return self::getConnection()->query($strQuery, MYSQLI_USE_RESULT);
+            });
+            if ($result instanceof \mysqli_result) {
+                while ($row = $result->fetch_assoc()) {
+                    if (call_user_func($callback, $row) === false) {
+                        break;
+                    }
+                }
+                $result->free();
+            }
+            $timing->Finish();
+            return;
+        }
+
+        $stmt = self::WithReconnect(function () use ($strQuery, $strTypes, $colVariables) {
+            $stmt = self::getConnection()->prepare($strQuery);
+            $stmt->bind_param($strTypes, ...$colVariables);
+            $stmt->execute();
+            return $stmt;
+        });
+        $result = $stmt->get_result();
+        if ($result !== false) {
+            while ($row = $result->fetch_assoc()) {
+                if (call_user_func($callback, $row) === false) {
+                    break;
+                }
+            }
+            $result->free();
+        }
+        $stmt->close();
+        $timing->Finish();
+    }
+
+    public static function execOperation($strQuery, $strTypes, $colVariables): void
+    {
+        $timing = self::Timing($strQuery);
+        self::WithReconnect(function () use ($strQuery, $strTypes, $colVariables) {
+            $stmt = self::getConnection()->prepare($strQuery);
+            if (count($colVariables) > 0) {
+                $stmt->bind_param($strTypes, ...$colVariables);
+            }
+            $stmt->execute();
+            $stmt->close();
+        });
+        $timing->Finish();
+    }
+
+    public static function execSimpleOperation(string $strQuery): void
+    {
+        $timing = self::Timing($strQuery);
+        self::WithReconnect(function () use ($strQuery) {
+            self::getConnection()->query($strQuery);
+        });
+        $timing->Finish();
+    }
+
+    public static function getLastInsertId(): int
+    {
+        return (int)self::getConnection()->insert_id;
+    }
+
+    // types are guessed from the values: int i, float d, everything else s
+    public static function insert(string $table, array $data): void
+    {
+        $columns = [];
+        $types = "";
+        foreach ($data as $column => $value) {
+            $columns[] = "`" . str_replace("`", "``", $column) . "`";
+            if (is_int($value) || is_bool($value)) {
+                $types .= "i";
+            } elseif (is_float($value)) {
+                $types .= "d";
+            } else {
+                $types .= "s";
+            }
+        }
+
+        $values = [];
+        foreach ($data as $value) {
+            if (is_bool($value)) {
+                $value = (int)$value;
+            }
+            $values[] = $value;
+        }
+
+        $placeholders = implode(", ", array_fill(0, count($data), "?"));
+        $query = "INSERT INTO `" . str_replace("`", "``", $table) . "` (" . implode(", ", $columns) . ") VALUES ($placeholders)";
+        self::execOperation($query, $types, $values);
+    }
+}

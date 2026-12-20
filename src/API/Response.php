@@ -1,0 +1,157 @@
+<?php
+
+namespace Tirian\API;
+
+use Throwable;
+use Tirian\Config\FrameworkConfig;
+use Tirian\Debug\Timings;
+
+// success is true, false, -1 (backend error) or -2 (message for the user)
+class Response
+{
+    public $success = true;
+    public $message = "";
+    public $content = [];
+
+    public function __construct($success = true, string $message = "", $content = [])
+    {
+        $this->success = $success;
+        $this->message = $message;
+        $this->content = $content;
+    }
+
+    // -2: a message the frontend shows to the user
+    public static function UserError(string $message, $content = [])
+    {
+        return new Response(-2, $message, $content);
+    }
+
+    // -1: unexpected backend error, content has what the frontend error dialog shows
+    public static function BackendError(Throwable $e)
+    {
+        error_log("Tirian backend error: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+
+        // details only leave the server in dev
+        $content = [
+            "errno" => $e->getCode(),
+            "errstr" => "see the server log",
+            "errfile" => "",
+            "errline" => 0,
+        ];
+        if (FrameworkConfig::IsDev()) {
+            $content["errstr"] = $e->getMessage();
+            $content["errfile"] = $e->getFile();
+            $content["errline"] = $e->getLine();
+            $content["trace"] = $e->getTraceAsString();
+        }
+        return new Response(-1, "backend_error", $content);
+    }
+
+    // what api files and data controllers return becomes the body
+    public static function Output($result)
+    {
+        if ($result instanceof Response) {
+            return $result->ReturnJson();
+        }
+        if (is_array($result)) {
+            $response = new Response(true, "", $result);
+            return $response->ReturnJson();
+        }
+        if ($result === null || is_bool($result)) {
+            return "";
+        }
+        return (string)$result;
+    }
+
+    public function Return()
+    {
+        $data = [
+            "success" => $this->success,
+            "message" => $this->message,
+            "content" => $this->content,
+        ];
+        if (Timings::Enabled()) {
+            $data["timings"] = Timings::Get();
+        }
+        return $data;
+    }
+
+    public function ReturnJson()
+    {
+        if (!headers_sent()) {
+            header('Content-Type: application/json');
+        }
+        Timings::FinishAll();
+
+        if (isset($_REQUEST['compress'])) {
+            $data = [
+                '_dev' => "Compressed response. Remove 'compress' parameter for human-readable form.",
+                'success' => $this->success,
+                'message' => $this->message,
+                'content' => $this->_pack($this->content),
+            ];
+
+            if (!headers_sent()) {
+                header('Content-Encoding: gzip');
+            }
+            return gzencode($this->Encode($data), 9);
+        }
+        return $this->Encode($this->Return());
+    }
+
+    private function Encode($data)
+    {
+        return json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+    }
+
+    // lists of rows become { _t, k, d, types } tables
+    private function _pack($data)
+    {
+        if (!is_array($data) || empty($data)) {
+            return $data;
+        }
+
+        $isList = array_is_list($data);
+
+        if ($isList) {
+            // pack each element first
+            $data = array_map(fn($row) => is_array($row) ? $this->_pack($row) : $row, $data);
+
+            if (!is_array($data[0])) {
+                return $data;
+            }
+
+            // collect all keys across all rows
+            $keys = [];
+            foreach ($data as $row) {
+                if (!is_array($row)) {
+                    return $data;
+                }
+                // rows that were packed already can't be packed again
+                if (isset($row['_t'])) {
+                    return $data;
+                }
+                foreach (array_keys($row) as $k) {
+                    $keys[$k] = true;
+                }
+            }
+            $keys = array_keys($keys);
+
+            return [
+                "_t" => true,
+                "k" => $keys,
+                "d" => array_map(fn($row) => array_map(fn($k) => $row[$k] ?? null, $keys), $data),
+                "types" => array_map(fn($k) => gettype($data[0][$k] ?? null), $keys),
+            ];
+        }
+
+        // associative, go into the values
+        foreach ($data as &$val) {
+            if (is_array($val)) {
+                $val = $this->_pack($val);
+            }
+        }
+        unset($val);
+        return $data;
+    }
+}

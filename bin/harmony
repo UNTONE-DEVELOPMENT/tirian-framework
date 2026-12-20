@@ -1,0 +1,45 @@
+#!/usr/bin/env php
+<?php
+
+// vendor/bin/harmony: works without a site, for new and init
+// composer's bin proxy tells where its autoloader is
+$candidates = [
+    __DIR__ . '/../vendor/autoload.php',
+    __DIR__ . '/../../../autoload.php',
+];
+if (isset($GLOBALS['_composer_autoload_path'])) {
+    array_unshift($candidates, $GLOBALS['_composer_autoload_path']);
+}
+$loaded = false;
+foreach ($candidates as $candidate) {
+    if (file_exists($candidate)) {
+        require $candidate;
+        $loaded = true;
+        break;
+    }
+}
+if (!$loaded) {
+    fwrite(STDERR, "Could not find vendor/autoload.php, run composer install\n");
+    exit(1);
+}
+
+$argv = $_SERVER['argv'];
+$command = $argv[1] ?? "";
+$params = array_slice($argv, 2);
+
+$classes = [
+    "new" => Tirian\Harmony\Commands\NewSite::class,
+    "init" => Tirian\Harmony\Commands\Init::class,
+];
+if (!isset($classes[$command])) {
+    fwrite(STDERR, "Outside a site only new and init work: harmony new <folder>, harmony init\n");
+    exit(1);
+}
+
+try {
+    $instance = new $classes[$command]();
+    exit((int)$instance->Run($params));
+} catch (RuntimeException $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+}

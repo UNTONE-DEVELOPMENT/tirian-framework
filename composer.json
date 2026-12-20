@@ -2,11 +2,21 @@
     "name": "tirian/framework",
     "autoload": {
         "psr-4": {
-            "Tirian\\": "src/"
-        }
+            "Tirian\\": "src/",
+            "Odan\\Migration\\": "lib/Odan/Migration/"
+        },
+        "files": [
+            "src/helpers.php"
+        ]
     },
     "require": {
         "php": ">=8.1",
-        "bramus/router": "^1.6"
-    }
+        "bramus/router": "^1.6",
+        "vlucas/phpdotenv": "^5.6",
+        "robmorgan/phinx": "^0.16",
+        "riimu/kit-phpencoder": "^2.4"
+    },
+    "bin": [
+        "bin/harmony"
+    ]
 }

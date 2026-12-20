@@ -1,0 +1,85 @@
+@layer tirian {
+    .button,
+    button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 8px 16px;
+        background: var(--t-bg-2);
+        border: 1px solid var(--t-border);
+        border-radius: var(--t-radius-small);
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .button:hover,
+    button:hover {
+        border-color: var(--t-accent);
+    }
+
+    .button:active,
+    button:active {
+        background: var(--t-border);
+    }
+
+    .input {
+        width: 100%;
+    }
+
+    .input,
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+    textarea,
+    select {
+        padding: 8px 12px;
+        background: var(--t-bg-2);
+        border: 1px solid var(--t-border);
+        border-radius: var(--t-radius-small);
+        outline: none;
+        transition: border-color 0.15s ease;
+    }
+
+    .input:focus,
+    input:focus,
+    textarea:focus,
+    select:focus {
+        border-color: var(--t-accent);
+    }
+
+    .input.invalid {
+        border-color: #c4524f;
+    }
+
+    .panel {
+        padding: 20px;
+        background: var(--t-bg-2);
+        border: 1px solid var(--t-border);
+        border-radius: var(--t-radius);
+        box-shadow: var(--t-shadow);
+    }
+
+    .t-spinner {
+        width: 40px;
+        height: 40px;
+        border: 3px solid var(--t-border);
+        border-top-color: var(--t-accent);
+        border-radius: 50%;
+        animation: t-spin 0.8s linear infinite;
+    }
+
+    .t-spinner-small {
+        width: 18px;
+        height: 18px;
+        border-width: 2px;
+    }
+
+    .loader-hidden {
+        display: none;
+    }
+
+    @keyframes t-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+}

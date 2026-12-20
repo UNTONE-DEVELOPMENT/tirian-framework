@@ -1,0 +1,15 @@
+@layer tirian {
+    :root {
+        color-scheme: dark;
+        --t-bg: #0e0e0f;
+        --t-bg-2: #19191b;
+        --t-fg: #ececec;
+        --t-fg-dim: #8f8f94;
+        --t-accent: #d4d4d8;
+        --t-border: #2c2c30;
+        --t-radius: 10px;
+        --t-radius-small: 6px;
+        --t-font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --t-shadow: 0 5px 20px rgba(0, 0, 0, 0.4);
+    }
+}

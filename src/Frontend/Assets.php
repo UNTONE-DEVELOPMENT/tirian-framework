@@ -1,0 +1,156 @@
+<?php
+
+namespace Tirian\Frontend;
+
+use RuntimeException;
+use Tirian\Utils\Utils;
+
+// script and style tags for the vite bundles
+class Assets
+{
+    private static $dev = false;
+    private static $manifest = null;
+
+    static function DevPath()
+    {
+        return Utils::GetStoragePath() . "/dev.json";
+    }
+
+    // {"php": port, "reload": port} while harmony dev is running
+    static function Dev()
+    {
+        if (self::$dev === false) {
+            self::$dev = null;
+            if (file_exists(self::DevPath())) {
+                $data = json_decode(file_get_contents(self::DevPath()), true);
+                if (is_array($data) && isset($data["reload"])) {
+                    self::$dev = $data;
+                }
+            }
+        }
+        return self::$dev;
+    }
+
+    // view names become file names in src/js/views: "foo.bar" is foo.bar.js, "item.{id}" is item.id.js
+    static function ViewFile($name)
+    {
+        if ($name == "") {
+            return null;
+        }
+        $name = str_replace(["{", "}"], "", $name);
+        return "src/js/views/" . $name . ".js";
+    }
+
+    // dev uses the same built files as prod, it only adds the reload listener
+    static function Tags($name)
+    {
+        $html = self::ProdTags(self::ViewFile($name));
+        if (self::Dev() !== null) {
+            $html .= self::ReloadTag(self::Dev()["reload"]);
+        }
+        return $html;
+    }
+
+    private static function ReloadTag($port)
+    {
+        $url = "http://127.0.0.1:" . (int)$port . "/";
+        $html = "<script>\n";
+        $html .= "new EventSource(" . json_encode($url, JSON_UNESCAPED_SLASHES) . ").onmessage = function () {\n";
+        $html .= "    location.reload();\n";
+        $html .= "};\n";
+        $html .= "</script>\n";
+        return $html;
+    }
+
+    private static function ProdTags($view)
+    {
+        $manifest = self::Manifest();
+        $main = "src/index.js";
+        if (!isset($manifest[$main])) {
+            throw new RuntimeException("$main is not in the vite manifest, is frontend/src/index.js missing?");
+        }
+
+        $entries = [$main];
+        if ($view !== null && isset($manifest[$view])) {
+            $entries[] = $view;
+        }
+
+        $css = [];
+        $preload = [];
+        $scripts = [];
+        $seen = [];
+        foreach ($entries as $entry) {
+            self::Collect($manifest, $entry, $css, $preload, $seen);
+            $scripts[] = $manifest[$entry]["file"];
+        }
+
+        $html = "";
+        foreach ($css as $file) {
+            $html .= '<link rel="stylesheet" href="' . e("/dist/" . $file) . '">' . "\n";
+        }
+        foreach ($preload as $file) {
+            if (in_array($file, $scripts)) {
+                continue;
+            }
+            $html .= '<link rel="modulepreload" href="' . e("/dist/" . $file) . '">' . "\n";
+        }
+        foreach ($scripts as $file) {
+            $html .= self::ModuleTag("/dist/" . $file);
+        }
+        return $html;
+    }
+
+    // css of the entry and of every chunk it imports, chunks go to preload
+    private static function Collect($manifest, $key, &$css, &$preload, &$seen)
+    {
+        if (isset($seen[$key])) {
+            return;
+        }
+        $seen[$key] = true;
+
+        if (!isset($manifest[$key])) {
+            throw new RuntimeException("Vite manifest has no entry '$key'");
+        }
+        $item = $manifest[$key];
+
+        if (isset($item["css"])) {
+            foreach ($item["css"] as $file) {
+                if (!in_array($file, $css)) {
+                    $css[] = $file;
+                }
+            }
+        }
+        if (isset($item["imports"])) {
+            foreach ($item["imports"] as $import) {
+                self::Collect($manifest, $import, $css, $preload, $seen);
+                $file = $manifest[$import]["file"];
+                if (!in_array($file, $preload)) {
+                    $preload[] = $file;
+                }
+            }
+        }
+    }
+
+    private static function Manifest()
+    {
+        if (self::$manifest !== null) {
+            return self::$manifest;
+        }
+
+        $file = Utils::GetRootPath() . "/public/dist/.vite/manifest.json";
+        if (!file_exists($file)) {
+            throw new RuntimeException("Frontend is not built, run: php harmony build (or php harmony dev)");
+        }
+        $data = json_decode(file_get_contents($file), true);
+        if (!is_array($data)) {
+            throw new RuntimeException("public/dist/.vite/manifest.json is not valid json");
+        }
+        self::$manifest = $data;
+        return $data;
+    }
+
+    private static function ModuleTag($src)
+    {
+        return '<script type="module" src="' . e($src) . '"></script>' . "\n";
+    }
+}

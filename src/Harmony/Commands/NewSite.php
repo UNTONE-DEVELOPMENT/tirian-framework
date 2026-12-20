@@ -1,0 +1,92 @@
+<?php
+
+namespace Tirian\Harmony\Commands;
+
+use RuntimeException;
+use Tirian\Harmony\HarmonyCommand;
+use Tirian\Internals\Scaffold;
+use Tirian\Internals\Shell;
+
+class NewSite extends HarmonyCommand
+{
+    public static $name = "new";
+    public static $description = "create a site: new <folder> [--react] [--framework <path>] [--no-install]";
+    public static $allowInvalidConfig = true;
+
+    function Run($params)
+    {
+        $target = null;
+        $react = false;
+        $install = true;
+        $framework = "";
+
+        for ($i = 0; $i < count($params); $i++) {
+            $param = $params[$i];
+            if ($param == "--react") {
+                $react = true;
+            } elseif ($param == "--no-install") {
+                $install = false;
+            } elseif ($param == "--framework") {
+                $i++;
+                if (!isset($params[$i])) {
+                    throw new RuntimeException("--framework needs a path");
+                }
+                $framework = realpath($params[$i]);
+                if ($framework === false) {
+                    throw new RuntimeException("Framework path " . $params[$i] . " does not exist");
+                }
+            } elseif (str_starts_with($param, "--")) {
+                throw new RuntimeException("Unknown option $param");
+            } else {
+                $target = $param;
+            }
+        }
+
+        if ($target === null) {
+            throw new RuntimeException("Give the new site a folder: harmony new <folder>");
+        }
+        if (!str_starts_with($target, "/")) {
+            $target = getcwd() . "/" . $target;
+        }
+        if (is_dir($target) && count(scandir($target)) > 2) {
+            throw new RuntimeException("$target already exists and is not empty, use harmony init inside it");
+        }
+        if (!is_dir($target)) {
+            mkdir($target, 0775, true);
+        }
+        $target = rtrim(realpath($target), "/");
+
+        return self::Build($target, basename($target), $react, $framework, $install);
+    }
+
+    // shared with init
+    static function Build($target, $name, $react, $framework, $install)
+    {
+        $written = Scaffold::Create($target, $name, ["react" => $react, "framework" => $framework]);
+        echo "Created " . count($written) . " files in $target\n";
+
+        if (!$install) {
+            echo "Skipped installs, run composer install and npm install (in frontend) yourself\n";
+            return 0;
+        }
+
+        echo "composer install\n";
+        $code = Shell::Run("composer install --no-interaction", $target, function ($line) {
+            echo "  " . $line . "\n";
+        });
+        if ($code != 0) {
+            throw new RuntimeException("composer install failed (exit code $code)");
+        }
+
+        echo "npm install\n";
+        $code = Shell::Run("npm install", $target . "/frontend", function ($line) {
+            echo "  " . $line . "\n";
+        });
+        if ($code != 0) {
+            throw new RuntimeException("npm install failed (exit code $code)");
+        }
+
+        echo "\nDone. cd " . $target . " && php harmony dev\n";
+        return 0;
+    }
+}
