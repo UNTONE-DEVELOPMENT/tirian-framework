@@ -40,12 +40,16 @@ class Scaffold
             $text = file_get_contents(self::Folder() . "/" . $relative);
             file_put_contents($to, strtr($text, $replace));
             chmod($to, fileperms(self::Folder() . "/" . $relative) & 0777 | 0200);
+            // ./harmony has to run even when the template lost its exec bit (zips, windows checkouts)
+            if ($output == "harmony") {
+                chmod($to, 0755);
+            }
             $written[] = $output;
         }
 
         $generated = [
             "tirian.json" => self::TirianJson($name, $options),
-            "composer.json" => self::ComposerJson($name, $options),
+            "composer.json" => self::ComposerJson($target, $name, $options),
             "frontend/package.json" => self::PackageJson($options),
         ];
         foreach ($generated as $relative => $data) {
@@ -66,6 +70,27 @@ class Scaffold
         return $written;
     }
 
+    // relative, so the site still finds the framework when both folders move or get cloned elsewhere
+    static function RelativePath($from, $to)
+    {
+        $fromParts = explode("/", trim($from, "/"));
+        $toParts = explode("/", trim($to, "/"));
+
+        while (count($fromParts) > 0 && count($toParts) > 0 && $fromParts[0] == $toParts[0]) {
+            array_shift($fromParts);
+            array_shift($toParts);
+        }
+
+        $parts = [];
+        foreach ($fromParts as $part) {
+            $parts[] = "..";
+        }
+        foreach ($toParts as $part) {
+            $parts[] = $part;
+        }
+        return implode("/", $parts);
+    }
+
     static function Slug($name)
     {
         $slug = strtolower(preg_replace('/[^a-zA-Z0-9]+/', "-", $name));
@@ -84,7 +109,7 @@ class Scaffold
         ];
     }
 
-    private static function ComposerJson($name, $options)
+    private static function ComposerJson($target, $name, $options)
     {
         $data = [
             "name" => "site/" . self::Slug($name),
@@ -93,7 +118,7 @@ class Scaffold
         if ($options["framework"] != "") {
             $data["repositories"] = [
                 // reference none makes composer re-read the framework's composer.json on every update
-                ["type" => "path", "url" => $options["framework"], "options" => ["reference" => "none"]],
+                ["type" => "path", "url" => self::RelativePath($target, $options["framework"]), "options" => ["reference" => "none"]],
             ];
             $data["require"] = ["tirian/framework" => "@dev"];
         } else {

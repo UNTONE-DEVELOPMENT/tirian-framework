@@ -14,7 +14,7 @@ class Init extends HarmonyCommand
     {
         $react = false;
         $install = true;
-        $framework = "";
+        $framework = NewSite::$defaultFramework;
 
         for ($i = 0; $i < count($params); $i++) {
             $param = $params[$i];

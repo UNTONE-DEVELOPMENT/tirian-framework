@@ -1,0 +1,38 @@
+#!/usr/bin/env php
+<?php
+
+// harmony straight from a framework checkout: ./tirian-framework/harmony new ./site
+// works without composer install here, new sites point back at this folder
+spl_autoload_register(function ($class) {
+    if (!str_starts_with($class, "Tirian\\")) {
+        return;
+    }
+    $file = __DIR__ . "/src/" . str_replace("\\", "/", substr($class, strlen("Tirian\\"))) . ".php";
+    if (file_exists($file)) {
+        require $file;
+    }
+});
+require __DIR__ . "/src/helpers.php";
+
+$argv = $_SERVER['argv'];
+$command = $argv[1] ?? "";
+$params = array_slice($argv, 2);
+
+$classes = [
+    "new" => Tirian\Harmony\Commands\NewSite::class,
+    "init" => Tirian\Harmony\Commands\Init::class,
+];
+if (!isset($classes[$command])) {
+    fwrite(STDERR, "From the framework folder only new and init work: harmony new <folder>, harmony init\n");
+    exit(1);
+}
+
+Tirian\Harmony\Commands\NewSite::$defaultFramework = __DIR__;
+
+try {
+    $instance = new $classes[$command]();
+    exit((int)$instance->Run($params));
+} catch (RuntimeException $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
+}

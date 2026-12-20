@@ -14,7 +14,9 @@
         "bramus/router": "^1.6",
         "vlucas/phpdotenv": "^5.6",
         "robmorgan/phinx": "^0.16",
-        "riimu/kit-phpencoder": "^2.4"
+        "riimu/kit-phpencoder": "^2.4",
+        "league/commonmark": "^2.6",
+        "symfony/yaml": "^6.4 || ^7.0"
     },
     "bin": [
         "bin/harmony"

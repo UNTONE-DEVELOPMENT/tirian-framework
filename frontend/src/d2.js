@@ -86,6 +86,18 @@ export class D2 {
         return D2._createElement(tag, className, children, attr);
     }
 
+    // the js side of View::ReactIsland, props go straight onto the element so they don't need to be json
+    // name: the path under components/islands, without .jsx. tirian/react has to be mounted for it to render
+    static ReactIsland(name, props = {}, className = "") {
+        const island = document.createElement("react-island");
+        island.setAttribute("island", name);
+        if (className) island.className = className;
+        // before it's inserted, connectedCallback reads these
+        island.islandProps = props;
+        if (D2._currentParent) D2._currentParent.appendChild(island);
+        return island;
+    }
+
     static Text(tag, text = "", className = "") {
         const el = document.createElement(tag);
         el.innerText = text;

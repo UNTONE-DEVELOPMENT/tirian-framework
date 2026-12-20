@@ -6,10 +6,12 @@ use Bramus\Router\Router;
 use ErrorException;
 use ReflectionClass;
 use ReflectionMethod;
+use RuntimeException;
 use Throwable;
 use Tirian\API\API;
 use Tirian\API\Response;
 use Tirian\Debug\Timings;
+use Tirian\Frontend\Content;
 use Tirian\Frontend\View;
 use Tirian\Internals\RouteBlock;
 use Tirian\Registries\Api as ApiRegistry;
@@ -65,6 +67,26 @@ class Routing
                 },
                 "handler" => function () use ($path, $file) {
                     self::HandleView($path, $file);
+                },
+            ];
+        }
+
+        foreach (Content::All() as $path => $page) {
+            if (Views::Has($path) && Views::IsRouted($path)) {
+                throw new RuntimeException("Content file " . $page["file"] . " and view " . Views::Get($path) . " both want the route $path");
+            }
+
+            $view = $page["view"];
+            $routes[] = [
+                "method" => "GET",
+                "path" => $path,
+                "type" => "content",
+                "target" => $page["file"],
+                "keys" => function () use ($view) {
+                    return RouteBlock::Load(Content::ViewFile($view))->Keys();
+                },
+                "handler" => function () use ($path, $view) {
+                    self::HandleContent($path, $view);
                 },
             ];
         }
@@ -198,6 +220,18 @@ class Routing
         self::$path = $path;
         View::$name = self::NameFor($path);
 
+        $block = RouteBlock::Load($file);
+        echo View::Render($file, $block);
+    }
+
+    // the wrapper view renders the file, its route block applies to every page of the folder
+    static function HandleContent($path, $view)
+    {
+        self::$path = $path;
+        View::$name = ltrim(trim($view, "/"), "*");
+        Content::Load($path);
+
+        $file = Content::ViewFile($view);
         $block = RouteBlock::Load($file);
         echo View::Render($file, $block);
     }

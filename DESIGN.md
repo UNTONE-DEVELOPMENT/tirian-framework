@@ -139,6 +139,19 @@ class NoSession extends RouteExtension
 - `View::EmbedTags()` outputs og/twitter meta from `Embed` (port `Site\Embed` style: `Embed::SetTitle`, `SetDescription`, `SetImage`, `SetBannerImage`...).
 - `e($value)` global escape helper for echoing in templates.
 
+## Content views
+
+```php
+$app->ContentView("app/docs", "*document", "/docs");
+```
+
+- Every file below the folder (any extension, dot files skipped) becomes a GET route under the prefix: `app/docs/routing/route-blocks.md` is `/docs/routing/route-blocks`, `index.*` is its folder's route.
+- The wrapper view (unrouted, `app/views/*document.php`) renders each file. Its route block applies to every page of the folder. `View::$name` is the wrapper's name without `*`, so `src/js/views/document.js` is the bundle for all of them.
+- The wrapper reads `Content::$text` (the file without front matter), `Content::$meta` (yaml front matter from a `---` block at the top), `Content::$file` and `Content::$path`.
+- `Content::Pages($prefix)` lists pages for navigation: path, file, title (`title`, or the file name), order (`order`, then path) and meta.
+- `Markdown::Parse($text)`: league/commonmark, github flavoured, heading ids. Optional, the wrapper can parse however it wants.
+- A content file and a view on the same route, or two content files on one route, is a loud error.
+
 ## DataControllers / API
 
 - `#[API(method, path, route: [...])]` on methods of classes in `src/DataControllers/`. Path = `/api/` + controller name split on capitals, lowercased (`PortfolioItem` → `/api/portfolio/item/...`).
@@ -310,7 +323,7 @@ class Characters extends View
 - `"type": "module"`, `exports` subpaths: `tirian` (D2, requests, small utils), `tirian/utils`, `tirian/ui` (toasts, overlay, loader overlays, debug panel), `tirian/elements/*`, `tirian/react`, `tirian/requests`, `tirian/vite`, `tirian/css/*`. `"sideEffects": ["*.css", "./src/elements/*"]`.
 - `D2`: base from ref anthera/inex `d2.js` (generic parts only; site-specific statics like `MedalIcon` stay out). Sites extend with `class D2 extends TirianD2`.
 - `tirian/requests`: port ref/inex requests.js, minus inex-specific bits (lingui, translate mode, `showBackendError` stays as a default handler). Hooks: `Requests.Hook("request", fn)`, `Requests.Hook("response", async (resp, ctx) => ... ctx.Retry(extra))`, `Requests.OnMessage("rate_limited", fn)`, `Requests.Hook("cacheKey", fn)`. Global hooks plus per-request options that run first. Default English toasts replaceable. Drop the dead `appendCompress` code.
-- `tirian/react`: island mount (ref/anthera-web island.js). Nothing outside `tirian/react` imports React.
+- `tirian/react`: `MountIslands(import.meta.glob(...))` defines `<react-island>`. Islands are created with `D2.ReactIsland(name, props, className)` in js or `View::ReactIsland($name, $props, $className)` in php; neither imports React. Nothing outside `tirian/react` imports React.
 - CSS: all in `@layer tirian`. Hardcoded generic monochrome dark defaults stored in ~10 variables (`--t-bg`, `--t-fg`, `--t-accent`, `--t-radius`...). Very basic components only.
 - `tirian/vite`: `export default tirian({ overrides }, config => config)` using Vite `mergeConfig`. Defaults: entries = `src/index.js` + every file in `src/js/views/`; `outDir` `../public/dist`; `base` `/dist/`; `manifest: true`; hashed names; css per entry. Reads `tirian.json` (`frontend.react` → dynamically imports `@vitejs/plugin-react`). If a site has no `vite.config.js`, harmony runs Vite with Tirian's config directly. There is no Vite dev server: dev is the same build as prod in watch mode.
 - `View::Asset("home")`: always reads `public/dist/.vite/manifest.json` → css links, modulepreloads, entry module scripts. In dev (`storage/dev.json` exists) it also adds a small EventSource script that reloads the page.

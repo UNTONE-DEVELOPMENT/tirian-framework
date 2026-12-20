@@ -18,6 +18,9 @@ class Dev extends HarmonyCommand
 
     private $children = [];
     private $stop = false;
+    // vite only reads its entries at startup, so a new view script needs a restart
+    private $entries = "";
+    private $entriesCheckedAt = 0;
 
     function Run($params)
     {
@@ -65,7 +68,8 @@ class Dev extends HarmonyCommand
             $router = dirname(Utils::GetFrameworkPath()) . "/bin/router.php";
             $php = "exec " . Shell::PhpBinary() . " -S 127.0.0.1:" . $phpPort . " -t " . escapeshellarg(Utils::GetRootPath() . "/public") . " " . escapeshellarg($router);
             $this->Start("php", "36", $php, Utils::GetRootPath());
-            $this->Start("vite", "35", "exec " . Vite::Command("build --watch"), Vite::Dir(), ["TIRIAN_RELOAD_PORT" => $reloadPort]);
+            $this->entries = $this->ViewEntries();
+            $this->StartVite($reloadPort);
 
             $code = $this->Loop($phpPort, $reloadPort);
         } catch (RuntimeException $e) {
@@ -140,6 +144,16 @@ class Dev extends HarmonyCommand
                 }
             }
 
+            if ($up && microtime(true) - $this->entriesCheckedAt > 1) {
+                $this->entriesCheckedAt = microtime(true);
+                $entries = $this->ViewEntries();
+                if ($entries !== $this->entries) {
+                    $this->entries = $entries;
+                    $this->PrintLine("vite", "view scripts changed, restarting");
+                    $this->RestartVite($reloadPort);
+                }
+            }
+
             foreach ($this->children as $label => $child) {
                 $status = proc_get_status($child["process"]);
                 if (!$status["running"]) {
@@ -171,6 +185,43 @@ class Dev extends HarmonyCommand
             }
         }
         return 0;
+    }
+
+    private function StartVite($reloadPort)
+    {
+        $this->Start("vite", "35", "exec " . Vite::Command("build --watch"), Vite::Dir(), ["TIRIAN_RELOAD_PORT" => $reloadPort]);
+    }
+
+    private function RestartVite($reloadPort)
+    {
+        $child = $this->children["vite"];
+        $status = proc_get_status($child["process"]);
+        if ($status["running"]) {
+            Shell::KillTree($status["pid"]);
+        }
+        fclose($child["pipe"]);
+        proc_close($child["process"]);
+        unset($this->children["vite"]);
+
+        $this->StartVite($reloadPort);
+    }
+
+    // the same files tirian/vite turns into entries
+    private function ViewEntries()
+    {
+        $folder = Vite::Dir() . "/src/js/views";
+        if (!is_dir($folder)) {
+            return "";
+        }
+
+        $files = [];
+        foreach (scandir($folder) as $file) {
+            if (str_ends_with($file, ".js")) {
+                $files[] = $file;
+            }
+        }
+        sort($files);
+        return implode(",", $files);
     }
 
     // php -S says it started on its first line

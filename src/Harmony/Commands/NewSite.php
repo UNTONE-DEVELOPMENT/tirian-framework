@@ -12,13 +12,15 @@ class NewSite extends HarmonyCommand
     public static $name = "new";
     public static $description = "create a site: new <folder> [--react] [--framework <path>] [--no-install]";
     public static $allowInvalidConfig = true;
+    // set by the harmony script in the framework folder, used when --framework isn't given
+    public static $defaultFramework = "";
 
     function Run($params)
     {
         $target = null;
         $react = false;
         $install = true;
-        $framework = "";
+        $framework = self::$defaultFramework;
 
         for ($i = 0; $i < count($params); $i++) {
             $param = $params[$i];
@@ -86,7 +88,7 @@ class NewSite extends HarmonyCommand
             throw new RuntimeException("npm install failed (exit code $code)");
         }
 
-        echo "\nDone. cd " . $target . " && php harmony dev\n";
+        echo "\nDone. cd " . $target . " && ./harmony dev\n";
         return 0;
     }
 }

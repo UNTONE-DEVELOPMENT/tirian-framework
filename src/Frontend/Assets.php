@@ -139,7 +139,7 @@ class Assets
 
         $file = Utils::GetRootPath() . "/public/dist/.vite/manifest.json";
         if (!file_exists($file)) {
-            throw new RuntimeException("Frontend is not built, run: php harmony build (or php harmony dev)");
+            throw new RuntimeException("Frontend is not built, run: ./harmony build (or ./harmony dev)");
         }
         $data = json_decode(file_get_contents($file), true);
         if (!is_array($data)) {

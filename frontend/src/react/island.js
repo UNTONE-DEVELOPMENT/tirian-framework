@@ -25,14 +25,14 @@ export function MountIslands(modules, { wrap = null } = {}) {
             const key = this.getAttribute("island");
             const props = {};
 
-            // set by php's ReactIsland tag, kept on the element so moving the island doesn't lose it
+            // set by View::ReactIsland, kept on the element so moving the island doesn't lose it
             const json = this.querySelector(':scope > script[type="application/json"]');
             if (json) {
                 this.islandProps = JSON.parse(json.textContent);
                 json.remove();
             }
 
-            // set by CreateIsland, or from the json above
+            // set by D2.ReactIsland, or from the json above
             if (this.islandProps) {
                 Object.assign(props, this.islandProps);
             }
@@ -90,14 +90,4 @@ export function MountIslands(modules, { wrap = null } = {}) {
         customElements.define("react-island", ReactIsland);
     }
     return ReactIsland;
-}
-
-// js side of php's react island tag, props go straight onto the element so they don't need to be json
-export function CreateIsland(name, props = {}, className = "") {
-    const island = document.createElement("react-island");
-    island.setAttribute("island", name);
-    if (className) island.className = className;
-    // before it's inserted, connectedCallback reads these
-    island.islandProps = props;
-    return island;
 }

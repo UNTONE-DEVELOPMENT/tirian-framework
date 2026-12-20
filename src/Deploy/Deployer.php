@@ -136,7 +136,7 @@ class Deployer
             } catch (Throwable $e) {
                 self::Log("FAILED: " . $e->getMessage());
                 if (Maintenance::IsOn()) {
-                    self::Log("Maintenance is still on, fix the problem and run: php harmony up");
+                    self::Log("Maintenance is still on, fix the problem and run: ./harmony up");
                 }
                 $code = 1;
                 break;

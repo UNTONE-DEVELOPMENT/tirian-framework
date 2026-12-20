@@ -1,1 +1,1 @@
-export { MountIslands, CreateIsland } from "./island.js";
+export { MountIslands } from "./island.js";

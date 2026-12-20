@@ -11,6 +11,7 @@ use Tirian\Config\FrameworkConfig;
 use Tirian\Config\FrameworkConfigProvider;
 use Tirian\Config\Project;
 use Tirian\Debug\Timings;
+use Tirian\Frontend\Content;
 use Tirian\Harmony\Harmony;
 
 class App
@@ -87,6 +88,12 @@ class App
         Plugin::$enabled[$class] = $plugin;
         FrameworkConfigProvider::Instance()->SetPluginOptions($name, $merged);
         $plugin->Register();
+    }
+
+    // every file in $folder becomes a page under $prefix, rendered by $view (a view like *document)
+    function ContentView($folder, $view, $prefix = "/")
+    {
+        Content::Mount($folder, $view, $prefix);
     }
 
     function Run()
