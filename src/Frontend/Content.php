@@ -62,9 +62,20 @@ class Content
                 if (isset($pages[$path])) {
                     throw new RuntimeException("Two content files want the route $path: " . $pages[$path]["file"] . " and $file");
                 }
+                // where the file sits inside its folder, so navigation never has to guess from urls
+                $relative = substr($file, strlen($mount[0]) + 1);
+                $folder = dirname($relative);
+                if ($folder == ".") {
+                    $folder = "";
+                }
+                $name = pathinfo($relative, PATHINFO_FILENAME);
+
                 $pages[$path] = [
                     "file" => $file,
                     "view" => $mount[1],
+                    "prefix" => $mount[2],
+                    "folder" => $folder,
+                    "index" => $name == "index",
                     "meta" => self::Split(file_get_contents($file), $file)[0],
                 ];
             }
@@ -74,7 +85,8 @@ class Content
         return $pages;
     }
 
-    // pages below a prefix for navigation: path, file, title, order and meta, sorted by order then path
+    // pages below a prefix for navigation, sorted by order then path
+    // prefix: the ContentView's url prefix, folder: the file's folder inside the content folder ("" at the top), index: an index.* file
     static function Pages($prefix = "/")
     {
         $prefix = "/" . trim($prefix, "/");
@@ -97,6 +109,9 @@ class Content
             $list[] = [
                 "path" => $path,
                 "file" => $page["file"],
+                "prefix" => $page["prefix"],
+                "folder" => $page["folder"],
+                "index" => $page["index"],
                 "title" => $title,
                 "order" => $order,
                 "meta" => $page["meta"],
@@ -110,6 +125,33 @@ class Content
             return strcmp($a["path"], $b["path"]);
         });
         return $list;
+    }
+
+    // a link written relative to a content file ("../plugins/session.md#csrf") to its page's url, null when it isn't one
+    static function UrlFor($from, $link)
+    {
+        if ($link == "" || str_starts_with($link, "/") || str_starts_with($link, "#") || preg_match('#^[a-z][a-z0-9+.-]*:#i', $link)) {
+            return null;
+        }
+
+        $fragment = "";
+        $hash = strpos($link, "#");
+        if ($hash !== false) {
+            $fragment = substr($link, $hash);
+            $link = substr($link, 0, $hash);
+        }
+
+        $target = realpath(dirname($from) . "/" . rawurldecode($link));
+        if ($target === false) {
+            return null;
+        }
+
+        foreach (self::All() as $path => $page) {
+            if (realpath($page["file"]) == $target) {
+                return $path . $fragment;
+            }
+        }
+        return null;
     }
 
     // fills the statics for the wrapper view

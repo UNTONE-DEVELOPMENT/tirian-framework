@@ -2,7 +2,9 @@
 
 namespace Tirian\Harmony;
 
+use Tirian\Internals\LocalFramework;
 use Tirian\Registries\HarmonyCommands;
+use Tirian\Utils\Utils;
 
 class Harmony
 {
@@ -32,6 +34,10 @@ class Harmony
     static function Help()
     {
         echo "Tirian harmony, commands:\n";
+        $linked = LocalFramework::Target(Utils::GetRootPath());
+        if ($linked !== null) {
+            echo "(framework linked to $linked)\n";
+        }
         $all = HarmonyCommands::GetAll();
         ksort($all);
         foreach ($all as $name => $class) {

@@ -1,0 +1,41 @@
+<?php
+
+namespace Tirian\Harmony\Commands;
+
+use RuntimeException;
+use Tirian\Harmony\HarmonyCommand;
+use Tirian\Internals\LocalFramework;
+use Tirian\Internals\Shell;
+use Tirian\Utils\Utils;
+
+class FrameworkUnlink extends HarmonyCommand
+{
+    public static $name = "framework:unlink";
+    public static $description = "go back to the framework version in composer.lock";
+    public static $allowInvalidConfig = true;
+
+    function Run($params)
+    {
+        $root = Utils::GetRootPath();
+        if (!LocalFramework::IsLinked($root)) {
+            echo "Not linked, nothing to do\n";
+            return 0;
+        }
+        // also loads Shell before the framework files disappear
+        if (!Shell::Exists("composer")) {
+            throw new RuntimeException("composer isn't installed");
+        }
+
+        LocalFramework::Unlink($root);
+
+        echo "composer install\n";
+        $code = Shell::Run("composer install --no-interaction", $root, function ($line) {
+            echo "  " . $line . "\n";
+        });
+        if ($code != 0) {
+            throw new RuntimeException("composer install failed (exit code $code), vendor/tirian/framework is missing until it works");
+        }
+        echo "Back on the installed framework\n";
+        return 0;
+    }
+}

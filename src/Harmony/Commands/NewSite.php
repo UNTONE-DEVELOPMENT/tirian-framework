@@ -4,6 +4,7 @@ namespace Tirian\Harmony\Commands;
 
 use RuntimeException;
 use Tirian\Harmony\HarmonyCommand;
+use Tirian\Internals\LocalFramework;
 use Tirian\Internals\Scaffold;
 use Tirian\Internals\Shell;
 
@@ -64,11 +65,14 @@ class NewSite extends HarmonyCommand
     // shared with init
     static function Build($target, $name, $react, $framework, $install)
     {
-        $written = Scaffold::Create($target, $name, ["react" => $react, "framework" => $framework]);
+        $written = Scaffold::Create($target, $name, ["react" => $react]);
         echo "Created " . count($written) . " files in $target\n";
 
         if (!$install) {
             echo "Skipped installs, run composer install and npm install (in frontend) yourself\n";
+            if ($framework != "") {
+                echo "Then ./harmony framework:link $framework\n";
+            }
             return 0;
         }
 
@@ -78,6 +82,11 @@ class NewSite extends HarmonyCommand
         });
         if ($code != 0) {
             throw new RuntimeException("composer install failed (exit code $code)");
+        }
+
+        if ($framework != "") {
+            LocalFramework::Link($target, $framework);
+            echo "Linked vendor/tirian/framework -> $framework\n";
         }
 
         echo "npm install\n";

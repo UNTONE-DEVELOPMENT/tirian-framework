@@ -12,7 +12,7 @@ class Scaffold
         return dirname(__DIR__, 2) . "/scaffold";
     }
 
-    // options: react (bool), framework (path to a local tirian-framework or "")
+    // options: react (bool)
     // returns the files that were written
     static function Create($target, $name, $options)
     {
@@ -49,7 +49,7 @@ class Scaffold
 
         $generated = [
             "tirian.json" => self::TirianJson($name, $options),
-            "composer.json" => self::ComposerJson($target, $name, $options),
+            "composer.json" => self::ComposerJson($name),
             "frontend/package.json" => self::PackageJson($options),
         ];
         foreach ($generated as $relative => $data) {
@@ -109,21 +109,16 @@ class Scaffold
         ];
     }
 
-    private static function ComposerJson($target, $name, $options)
+    // always the released framework, a local checkout gets linked in after install
+    private static function ComposerJson($name)
     {
         $data = [
             "name" => "site/" . self::Slug($name),
+            "repositories" => [
+                ["type" => "vcs", "url" => LocalFramework::$repository],
+            ],
+            "require" => ["tirian/framework" => LocalFramework::$constraint],
         ];
-
-        if ($options["framework"] != "") {
-            $data["repositories"] = [
-                // reference none makes composer re-read the framework's composer.json on every update
-                ["type" => "path", "url" => self::RelativePath($target, $options["framework"]), "options" => ["reference" => "none"]],
-            ];
-            $data["require"] = ["tirian/framework" => "@dev"];
-        } else {
-            $data["require"] = ["tirian/framework" => "*"];
-        }
 
         $data["autoload"] = ["psr-4" => ["App\\" => "src/"]];
         return $data;

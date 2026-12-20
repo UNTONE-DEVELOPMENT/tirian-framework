@@ -8,6 +8,7 @@ use Tirian\Config\Project;
 use Tirian\Frontend\Assets;
 use Tirian\Frontend\Vite;
 use Tirian\Harmony\HarmonyCommand;
+use Tirian\Internals\LocalFramework;
 use Tirian\Internals\Shell;
 use Tirian\Utils\Utils;
 
@@ -171,6 +172,10 @@ class Dev extends HarmonyCommand
                 $up = true;
                 $readyAt = microtime(true);
                 echo $this->PageUrl($phpPort) . "\n";
+                $linked = LocalFramework::Target(Utils::GetRootPath());
+                if ($linked !== null) {
+                    echo "Framework linked to $linked\n";
+                }
             }
             // the first build's output is dropped, later rebuilds are printed
             if ($up && !$printing && microtime(true) - $readyAt > 0.5) {
