@@ -177,6 +177,21 @@ class Deployer
 
         self::Step("git fetch --tags --force");
 
+        // no tag given means the newest one
+        if ($tag == "") {
+            $tag = self::NewestTag();
+            if ($tag == "") {
+                self::Log("No tags, pulling the current branch instead");
+            } else {
+                self::Log("Newest tag is $tag");
+            }
+        }
+
+        // with the plugin on, the frontend comes from github actions unless a file was given
+        if ($artifact === null && $tag != "" && Deploy::IsEnabled()) {
+            $artifact = true;
+        }
+
         $file = null;
         if ($artifact === true) {
             if ($tag == "") {
@@ -218,6 +233,17 @@ class Deployer
         }
 
         self::Log("Deploy " . self::Label($tag) . " finished");
+    }
+
+    // version sort, so 0.10.0 comes after 0.9.0
+    private static function NewestTag()
+    {
+        $tags = trim(self::Output("git tag --sort=-v:refname"));
+        if ($tags == "") {
+            return "";
+        }
+        $lines = explode("\n", $tags);
+        return trim($lines[0]);
     }
 
     private static function BuildFrontend()

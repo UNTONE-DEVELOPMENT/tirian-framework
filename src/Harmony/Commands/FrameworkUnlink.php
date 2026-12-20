@@ -26,6 +26,8 @@ class FrameworkUnlink extends HarmonyCommand
             throw new RuntimeException("composer isn't installed");
         }
 
+        // kept so a failed install can put the link back
+        $link = readlink(LocalFramework::InstallPath($root));
         LocalFramework::Unlink($root);
 
         echo "composer install\n";
@@ -33,7 +35,8 @@ class FrameworkUnlink extends HarmonyCommand
             echo "  " . $line . "\n";
         });
         if ($code != 0) {
-            throw new RuntimeException("composer install failed (exit code $code), vendor/tirian/framework is missing until it works");
+            symlink($link, LocalFramework::InstallPath($root));
+            throw new RuntimeException("composer install failed (exit code $code), still linked to the local framework. If composer.lock is out of date, run composer update tirian/framework");
         }
         echo "Back on the installed framework\n";
         return 0;

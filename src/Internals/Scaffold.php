@@ -121,6 +121,8 @@ class Scaffold
         ];
 
         $data["autoload"] = ["psr-4" => ["App\\" => "src/"]];
+        // lock for the oldest php the framework supports, so a lock made on a newer php still installs on the server
+        $data["config"] = ["platform" => ["php" => "8.2"]];
         return $data;
     }
 

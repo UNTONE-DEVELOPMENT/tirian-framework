@@ -21,15 +21,25 @@ class Deploy extends Plugin
         $this->Key("waitSeconds", "int", default: 15, source: "json");
         $this->Key("timeoutSeconds", "int", default: 1800, source: "json");
         $this->Key("DEPLOY_GITHUB_TOKEN", "string", required: true);
-        $this->Key("DEPLOY_WEBHOOK_SECRET", "string", required: true);
         $this->Key("DEPLOY_GITHUB_API", "string", default: "https://api.github.com");
 
+        // deploys are started by hand unless the webhook is turned on
+        if (!$this->WebhookEnabled()) {
+            return;
+        }
+
+        $this->Key("DEPLOY_WEBHOOK_SECRET", "string", required: true);
         Routing::AddRoute("POST", self::WEBHOOK_PATH, [self::class, "Webhook"], "Deploy plugin webhook");
 
         // the maintenance check runs before OnRequest, so the bypass has to be set here
         if (PHP_SAPI != "cli" && $this->IsWebhookRequest()) {
             Maintenance::Bypass();
         }
+    }
+
+    function WebhookEnabled()
+    {
+        return $this->Option("webhook", false) === true;
     }
 
     private function IsWebhookRequest()
