@@ -65,6 +65,28 @@ class LocalFramework
         return $missing;
     }
 
+    // newest tag on the framework repository by version, null when there are none
+    static function NewestTag()
+    {
+        $result = Shell::Capture("git ls-remote --tags " . escapeshellarg(self::$repository), getcwd());
+        if ($result[0] != 0) {
+            throw new RuntimeException("Could not list framework tags:\n" . $result[1]);
+        }
+
+        $newest = null;
+        foreach (explode("\n", $result[1]) as $line) {
+            // annotated tags show up twice, the second time with ^{} on the end
+            if (!preg_match('#refs/tags/([^^]+)$#', trim($line), $match)) {
+                continue;
+            }
+            $tag = $match[1];
+            if ($newest === null || version_compare(ltrim($tag, "v"), ltrim($newest, "v"), ">")) {
+                $newest = $tag;
+            }
+        }
+        return $newest;
+    }
+
     static function Unlink($root)
     {
         if (self::IsLinked($root)) {
