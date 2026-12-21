@@ -8,13 +8,15 @@ use Tirian\Config\Project;
 use Tirian\Frontend\Assets;
 use Tirian\Frontend\Vite;
 use Tirian\Harmony\HarmonyCommand;
+use Tirian\Internals\Bun;
 use Tirian\Internals\LocalFramework;
 use Tirian\Internals\Shell;
+use Tirian\Registries\Services;
 use Tirian\Utils\Utils;
 
 class Dev extends HarmonyCommand
 {
-    public static $description = "php dev server plus a vite watch build: dev [port]";
+    public static $description = "php dev server, a vite watch build and every service: dev [port]";
     public static $allowInvalidConfig = true;
 
     private $children = [];
@@ -71,6 +73,7 @@ class Dev extends HarmonyCommand
             $this->Start("php", "36", $php, Utils::GetRootPath());
             $this->entries = $this->ViewEntries();
             $this->StartVite($reloadPort);
+            $this->StartServices();
 
             $code = $this->Loop($phpPort, $reloadPort);
         } catch (RuntimeException $e) {
@@ -182,6 +185,13 @@ class Dev extends HarmonyCommand
                 $printing = true;
                 $this->children["php"]["held"] = [];
                 $this->children["vite"]["held"] = [];
+                // services say useful things while starting, so those are kept
+                foreach ($this->children as $label => $child) {
+                    foreach ($child["held"] as $line) {
+                        $this->PrintLine($label, $line);
+                    }
+                    $this->children[$label]["held"] = [];
+                }
             }
             if (!$up && time() - $started > 60) {
                 $this->Flush();
@@ -195,6 +205,21 @@ class Dev extends HarmonyCommand
     private function StartVite($reloadPort)
     {
         $this->Start("vite", "35", "exec " . Vite::Command("build --watch"), Vite::Dir(), ["TIRIAN_RELOAD_PORT" => $reloadPort]);
+    }
+
+    // bun --watch restarts a service when its files change
+    private function StartServices()
+    {
+        if (count(Services::GetAll()) == 0) {
+            return;
+        }
+        if (!Bun::IsCurrent()) {
+            throw new RuntimeException("The services changed since the last install, run harmony install");
+        }
+        foreach (Services::GetAll() as $name => $folder) {
+            $command = Bun::ServiceCommand($name, true);
+            $this->Start($name, "33", $command[0], Utils::GetRootPath(), $command[1]);
+        }
     }
 
     private function RestartVite($reloadPort)

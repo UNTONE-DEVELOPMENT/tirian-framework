@@ -3,3 +3,6 @@ export { removeItemOnce, removeItemAll } from "./array.js";
 export { IsJsonString } from "./json.js";
 export { timeAgo, timeAgoApprox, timeAgoLarge } from "./timeago.js";
 export { openDB, getFromDB, putInDB, deleteFromDB, cleanExpiredCache } from "./indexeddb.js";
+export { insertParam, getParam, removeParam, getSections, setSections, removeSection, setHistory } from "./url-query.js";
+export { SanitizeHTML } from "./sanitize.js";
+export { createLazyLoadInstance } from "./lazyload.js";

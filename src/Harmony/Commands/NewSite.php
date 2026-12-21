@@ -72,7 +72,7 @@ class NewSite extends HarmonyCommand
         echo "Created " . count($written) . " files in $target\n";
 
         if (!$install) {
-            echo "Skipped installs, run composer install and npm install (in frontend) yourself\n";
+            echo "Skipped installs, run composer install and ./harmony install yourself\n";
             if ($framework != "") {
                 echo "Then ./harmony framework:link $framework\n";
             }
@@ -92,12 +92,12 @@ class NewSite extends HarmonyCommand
             echo "Linked vendor/tirian/framework -> $framework\n";
         }
 
-        echo "npm install\n";
-        $code = Shell::Run("npm install", $target . "/frontend", function ($line) {
+        echo "harmony install\n";
+        $code = Shell::Run(escapeshellarg(Shell::PhpBinary()) . " harmony install", $target, function ($line) {
             echo "  " . $line . "\n";
         });
         if ($code != 0) {
-            throw new RuntimeException("npm install failed (exit code $code)");
+            throw new RuntimeException("harmony install failed (exit code $code)");
         }
 
         echo "\nDone. cd " . $target . " && ./harmony dev\n";

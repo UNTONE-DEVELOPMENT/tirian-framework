@@ -4,9 +4,9 @@ namespace Tirian\Database;
 
 use mysqli;
 use mysqli_sql_exception;
-use RuntimeException;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Debug\Timings;
+use Tirian\DX\Problem;
 
 // shared by every site, keep these method names as they are
 class Connection
@@ -36,14 +36,14 @@ class Connection
         $host = FrameworkConfig::Get("DB_HOST");
         $name = FrameworkConfig::Get("DB_NAME");
         if ($host == "" || $name == "") {
-            throw new RuntimeException("Database is not configured, set DB_HOST, DB_USER, DB_PASS and DB_NAME in .env");
+            throw new Problem("Database is not configured!", "Set <code>DB_HOST</code>, <code>DB_USER</code>, <code>DB_PASS</code> and <code>DB_NAME</code> in <code>.env</code>.");
         }
 
         mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
         try {
             self::$connection = new mysqli("p:" . $host, FrameworkConfig::Get("DB_USER"), FrameworkConfig::Get("DB_PASS"), $name);
         } catch (mysqli_sql_exception $e) {
-            throw new RuntimeException("Could not connect to the database: " . $e->getMessage(), 0, $e);
+            throw new Problem("Could not connect to the database", "Check the <code>DB_</code> values in <code>.env</code> and that MySQL is running.", [$e->getMessage()], $e);
         }
         self::$connection->set_charset("utf8mb4");
     }

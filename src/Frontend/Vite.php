@@ -3,6 +3,7 @@
 namespace Tirian\Frontend;
 
 use RuntimeException;
+use Tirian\Internals\Bun;
 use Tirian\Utils\Utils;
 
 // how harmony starts vite for a site
@@ -16,7 +17,7 @@ class Vite
     // sites without their own vite.config.js use the one shipped in the tirian npm package
     static function Command($sub = "")
     {
-        $command = "npx vite";
+        $command = "bun --bun vite";
         if ($sub != "") {
             $command .= " " . $sub;
         }
@@ -31,8 +32,9 @@ class Vite
         if (!is_dir(self::Dir())) {
             throw new RuntimeException("No frontend folder at " . self::Dir());
         }
+        Bun::Check();
         if (!is_dir(self::Dir() . "/node_modules")) {
-            throw new RuntimeException("Frontend dependencies are missing, run npm install in " . self::Dir());
+            throw new RuntimeException("Frontend dependencies are missing, run harmony install");
         }
     }
 }

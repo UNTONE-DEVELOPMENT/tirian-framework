@@ -7,9 +7,11 @@ use Throwable;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Config\Project;
 use Tirian\Frontend\Builder;
+use Tirian\Internals\Bun;
 use Tirian\Internals\Shell;
 use Tirian\Maintenance;
 use Tirian\Plugins\Deploy\Deploy;
+use Tirian\Registries\Services;
 use Tirian\Utils\Utils;
 
 // the deploy itself, harmony deploy and the webhook both end up here
@@ -219,11 +221,20 @@ class Deployer
 
         if ($file !== null) {
             self::Step("tar -xzf " . escapeshellarg($file) . " -C " . escapeshellarg($root));
+            // services run on the server, so their packages are installed here, nothing is built
+            if (count(Services::GetAll()) > 0) {
+                self::Step("bun install --frozen-lockfile --production", $root);
+            }
         } else {
             self::BuildFrontend();
         }
 
         self::Migrate();
+
+        if (count(Services::GetAll()) > 0) {
+            Bun::RestartServices();
+            self::Log("Services told to restart");
+        }
 
         $commands = Project::Json("after_deploy", []);
         if (is_array($commands)) {
@@ -253,11 +264,7 @@ class Deployer
             throw new RuntimeException("No frontend folder to build");
         }
 
-        $install = "npm install";
-        if (file_exists($frontend . "/package-lock.json")) {
-            $install = "npm ci";
-        }
-        self::Step($install, $frontend);
+        self::Step("bun install --frozen-lockfile", Utils::GetRootPath());
 
         Builder::Build(function ($line) {
             self::Log("    " . $line);

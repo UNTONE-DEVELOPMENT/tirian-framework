@@ -26,6 +26,12 @@
         "*.css",
         "./src/elements/*"
     ],
+    "dependencies": {
+        "dompurify": "^3.4.2",
+        "simple-icons": "^16.41.0",
+        "tippy.js": "^6.3.7",
+        "vanilla-lazyload": "^18.0.0"
+    },
     "peerDependencies": {
         "vite": ">=6"
     },

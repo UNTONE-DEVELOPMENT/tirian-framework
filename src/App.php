@@ -11,6 +11,8 @@ use Tirian\Config\FrameworkConfig;
 use Tirian\Config\FrameworkConfigProvider;
 use Tirian\Config\Project;
 use Tirian\Debug\Timings;
+use Tirian\DX\Problem;
+use Tirian\DX\Screen;
 use Tirian\Frontend\Content;
 use Tirian\Harmony\Harmony;
 use Tirian\Utils\Utils;
@@ -64,8 +66,17 @@ class App
     {
         $problems = FrameworkConfig::Validate();
         if (count($problems) > 0) {
-            throw new RuntimeException("Config problems:\n" . implode("\n", $problems));
+            throw self::ConfigProblem($problems);
         }
+    }
+
+    // a missing .env is the usual reason on a fresh clone
+    private static function ConfigProblem($problems)
+    {
+        if (!file_exists(Project::Root() . "/.env")) {
+            return new Problem(".env file not found!", "Copy <code>.env.example</code> to <code>.env</code> and fill in the values.", $problems);
+        }
+        return new Problem("Config is invalid", "Fix these in <code>.env</code>, or <code>tirian.json</code> for json keys. <code>.env.example</code> has the full list.", $problems);
     }
 
     // plugin options from the call win over tirian.json plugins.<name>
@@ -127,7 +138,7 @@ class App
 
         $class = Harmony::Find($command);
         if ($class !== null && !$class::$allowInvalidConfig && count($this->problems) > 0) {
-            throw new RuntimeException("Config problems:\n" . implode("\n", $this->problems));
+            throw self::ConfigProblem($this->problems);
         }
 
         $code = Harmony::Run($command, $params);
@@ -142,7 +153,11 @@ class App
         error_log("Tirian: " . get_class($e) . ": " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
 
         if (PHP_SAPI == "cli") {
-            fwrite(STDERR, $e->getMessage() . "\n");
+            if ($e instanceof Problem) {
+                fwrite(STDERR, $e->Text() . "\n");
+            } else {
+                fwrite(STDERR, $e->getMessage() . "\n");
+            }
             exit(1);
         }
 
@@ -166,13 +181,9 @@ class App
             return;
         }
 
-        if (FrameworkConfig::IsDev()) {
+        if (!headers_sent()) {
             header("Content-Type: text/html; charset=utf-8");
-            echo "<pre>" . e(get_class($e) . ": " . $e->getMessage() . "\n\n" . $e->getTraceAsString()) . "</pre>";
-            return;
         }
-
-        header("Content-Type: text/plain; charset=utf-8");
-        echo "500 Internal Server Error";
+        echo Screen::Render($e);
     }
 }

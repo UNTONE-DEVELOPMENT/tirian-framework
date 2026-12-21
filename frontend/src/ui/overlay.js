@@ -29,6 +29,8 @@ export class Overlay {
 
     overlay = null;
     allowclickoff = true;
+    // runs as soon as it starts closing, whether that's a click off, esc or remove()
+    onremove = () => {};
     constructor(element, hpos = "center", vpos = "center") {
         installEscape();
         Overlay.open.push(this);
@@ -46,6 +48,7 @@ export class Overlay {
 
     remove() {
         Overlay.open = Overlay.open.filter(o => o !== this);
+        this.onremove();
         this.overlay.classList.add("overlay-close");
         setTimeout(() => {
             this.overlay.remove();

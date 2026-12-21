@@ -3,6 +3,7 @@
 namespace Tirian\Frontend;
 
 use RuntimeException;
+use Tirian\DX\Problem;
 use Tirian\Utils\Utils;
 
 // script and style tags for the vite bundles
@@ -55,8 +56,25 @@ class Assets
     {
         $url = "http://127.0.0.1:" . (int)$port . "/";
         $html = "<script>\n";
-        $html .= "new EventSource(" . json_encode($url, JSON_UNESCAPED_SLASHES) . ").onmessage = function () {\n";
-        $html .= "    location.reload();\n";
+        $html .= "new EventSource(" . json_encode($url, JSON_UNESCAPED_SLASHES) . ").onmessage = function (event) {\n";
+        $html .= "    if (event.data !== \"css\") {\n";
+        $html .= "        location.reload();\n";
+        $html .= "        return;\n";
+        $html .= "    }\n";
+        // dev css has no hash, a new query string refetches it. the old sheet stays until the new one loads
+        $html .= "    for (const link of document.querySelectorAll(\"link[rel=stylesheet]\")) {\n";
+        $html .= "        const href = new URL(link.href);\n";
+        $html .= "        if (!href.pathname.startsWith(\"/dist/\")) {\n";
+        $html .= "            continue;\n";
+        $html .= "        }\n";
+        $html .= "        href.searchParams.set(\"t\", Date.now());\n";
+        $html .= "        const fresh = link.cloneNode();\n";
+        $html .= "        fresh.href = href.href;\n";
+        $html .= "        fresh.onload = function () {\n";
+        $html .= "            link.remove();\n";
+        $html .= "        };\n";
+        $html .= "        link.after(fresh);\n";
+        $html .= "    }\n";
         $html .= "};\n";
         $html .= "</script>\n";
         return $html;
@@ -139,7 +157,7 @@ class Assets
 
         $file = Utils::GetRootPath() . "/public/dist/.vite/manifest.json";
         if (!file_exists($file)) {
-            throw new RuntimeException("Frontend is not built, run: ./harmony build (or ./harmony dev)");
+            throw new Problem("Frontend is not built!", "Run <code>./harmony dev</code> while working on it, or <code>./harmony build</code> for a one-off build.");
         }
         $data = json_decode(file_get_contents($file), true);
         if (!is_array($data)) {

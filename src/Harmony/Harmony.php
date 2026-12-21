@@ -40,8 +40,14 @@ class Harmony
         }
         $all = HarmonyCommands::GetAll();
         ksort($all);
+
+        // padded to the longest name, so descriptions line up
+        $width = 0;
         foreach ($all as $name => $class) {
-            echo "  " . str_pad($name, 14) . $class::$description . "\n";
+            $width = max($width, strlen($name));
+        }
+        foreach ($all as $name => $class) {
+            echo "  " . str_pad($name, $width + 2) . $class::$description . "\n";
         }
     }
 }

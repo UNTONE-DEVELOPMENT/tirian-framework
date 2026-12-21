@@ -58,10 +58,38 @@ function listViewEntries(root) {
 let reloadServer = null;
 let reloadClients = [];
 
-function SendReload() {
+// "css" swaps the stylesheets in place, "reload" reloads the page
+function SendReload(message) {
     for (const res of reloadClients) {
-        res.write("data: reload\n\n");
+        res.write("data: " + message + "\n\n");
     }
+}
+
+// css modules change class names in the js too, those need a full reload
+function OnlyCss(files) {
+    if (files.length === 0) {
+        return false;
+    }
+    for (const file of files) {
+        const clean = file.split("?")[0];
+        if (clean.includes(".module.")) {
+            return false;
+        }
+        if (!/\.(css|scss|sass|less|styl|stylus|pcss|postcss)$/.test(clean)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// css keeps its name in dev so the reload script can refetch it without a page reload
+function DevAssetFileNames(asset) {
+    for (const name of asset.names) {
+        if (name.endsWith(".css")) {
+            return "assets/[name][extname]";
+        }
+    }
+    return "assets/[name]-[hash][extname]";
 }
 
 function StartReloadServer(port, watchDirs) {
@@ -86,13 +114,14 @@ function StartReloadServer(port, watchDirs) {
         }
         fs.watch(dir, { recursive: true }, (event, file) => {
             if (file !== null && file.endsWith(".php")) {
-                SendReload();
+                SendReload("reload");
             }
         });
     }
 }
 
 function reloadPlugin(watchDirs) {
+    let changed = [];
     return {
         name: "tirian:reload",
         apply: "build",
@@ -105,8 +134,34 @@ function reloadPlugin(watchDirs) {
                 StartReloadServer(port, watchDirs);
             }
         },
+        watchChange(id) {
+            changed.push(id);
+        },
         closeBundle() {
-            SendReload();
+            if (OnlyCss(changed)) {
+                SendReload("css");
+            } else {
+                SendReload("reload");
+            }
+            changed = [];
+        }
+    };
+}
+
+// every simple-icons svg into the build as brand-icons/, tirian/ui fetches the ones a page uses
+function brandIconsPlugin() {
+    let outDir = null;
+    return {
+        name: "tirian:brand-icons",
+        apply: "build",
+        configResolved(config) {
+            outDir = path.resolve(config.root, config.build.outDir);
+        },
+        writeBundle() {
+            // the package doesn't export package.json, any icon finds the folder
+            const require = createRequire(import.meta.url);
+            const icons = path.dirname(require.resolve("simple-icons/icons/github.svg"));
+            fs.cpSync(icons, path.join(outDir, "brand-icons"), { recursive: true });
         }
     };
 }
@@ -117,7 +172,7 @@ export async function tirian(overrides = {}, modify = null) {
 
     const vite = await importFromSite(root, "vite");
     if (vite === null) {
-        throw new Error("tirian: could not find vite, run npm install in " + root);
+        throw new Error("tirian: could not find vite, run harmony install");
     }
 
     const tirianJson = readJson(path.join(siteRoot, "tirian.json")) ?? {};
@@ -127,7 +182,7 @@ export async function tirian(overrides = {}, modify = null) {
     if (tirianJson.frontend && tirianJson.frontend.react === true) {
         const reactModule = await importFromSite(root, "@vitejs/plugin-react");
         if (reactModule === null) {
-            throw new Error("tirian: tirian.json has frontend.react = true but @vitejs/plugin-react is not installed. run: npm install -D @vitejs/plugin-react react react-dom");
+            throw new Error("tirian: tirian.json has frontend.react = true but @vitejs/plugin-react is not installed. run: bun add -d @vitejs/plugin-react && bun add react react-dom (in frontend)");
         }
         plugins.push(reactModule.default());
     }
@@ -135,14 +190,16 @@ export async function tirian(overrides = {}, modify = null) {
     if (tirianJson.frontend && tirianJson.frontend.svelte === true) {
         const svelteModule = await importFromSite(root, "@sveltejs/vite-plugin-svelte");
         if (svelteModule === null) {
-            throw new Error("tirian: tirian.json has frontend.svelte = true but @sveltejs/vite-plugin-svelte is not installed. run: npm install -D @sveltejs/vite-plugin-svelte svelte");
+            throw new Error("tirian: tirian.json has frontend.svelte = true but @sveltejs/vite-plugin-svelte is not installed. run: bun add -d @sveltejs/vite-plugin-svelte && bun add svelte (in frontend)");
         }
         plugins.push(svelteModule.svelte());
     }
 
+    plugins.push(brandIconsPlugin());
+
     plugins.push(reloadPlugin([
         path.join(siteRoot, "app"),
-        path.join(siteRoot, "src"),
+        path.join(siteRoot, "site"),
     ]));
 
     const input = {
@@ -150,18 +207,28 @@ export async function tirian(overrides = {}, modify = null) {
         ...listViewEntries(root),
     };
 
+    // vite empties outDir on every watch rebuild, php has no manifest until it finishes.
+    // harmony dev keeps the old build around instead, harmony build still starts clean
+    let emptyOutDir = true;
+    let assetFileNames = "assets/[name]-[hash][extname]";
+    if (process.env.TIRIAN_RELOAD_PORT !== undefined) {
+        emptyOutDir = false;
+        assetFileNames = DevAssetFileNames;
+    }
+
     const defaults = {
         root,
         // dev and prod are the same build, php serves public/dist either way
         base: "/dist/",
         plugins,
         resolve: {
-            // the package is a symlink, react, svelte and friends must resolve from the site
-            preserveSymlinks: true,
+            // the tirian package is a workspace symlink into vendor, so imports from inside it
+            // would find their own copies of these, there must only ever be the site's
+            dedupe: ["react", "react-dom", "svelte"],
         },
         build: {
             outDir: path.resolve(siteRoot, "public/dist"),
-            emptyOutDir: true,
+            emptyOutDir,
             manifest: true,
             cssCodeSplit: true,
             rollupOptions: {
@@ -169,7 +236,7 @@ export async function tirian(overrides = {}, modify = null) {
                 output: {
                     entryFileNames: "assets/[name]-[hash].js",
                     chunkFileNames: "assets/[name]-[hash].js",
-                    assetFileNames: "assets/[name]-[hash][extname]",
+                    assetFileNames,
                 },
             },
         },

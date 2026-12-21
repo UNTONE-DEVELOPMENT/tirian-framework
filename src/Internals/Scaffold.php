@@ -142,7 +142,8 @@ class Scaffold
                 "build" => "vite build",
             ],
             "dependencies" => [
-                "tirian" => "file:../vendor/tirian/framework/frontend",
+                // the framework's frontend is a workspace too, see harmony install
+                "tirian" => "workspace:*",
             ],
             "devDependencies" => [
                 "vite" => "^8.4.4",

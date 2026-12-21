@@ -3,3 +3,5 @@ export { LoaderOverlay } from "./loader-overlay.js";
 export { LoaderPanelOverlay } from "./loader-panel-overlay.js";
 export { PushToast, ToastThemes } from "./toasts.js";
 export { InitDebugPanel } from "./debug-panel.js";
+export { InitTooltips } from "./tooltips.js";
+export { InitBrandIcons, AddBrandIcon } from "./brand-icons.js";

@@ -5,6 +5,7 @@ namespace Tirian\API;
 use Throwable;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Debug\Timings;
+use Tirian\DX\Problem;
 
 // success is true, false, -1 (backend error) or -2 (message for the user)
 class Response
@@ -43,6 +44,10 @@ class Response
             $content["errfile"] = $e->getFile();
             $content["errline"] = $e->getLine();
             $content["trace"] = $e->getTraceAsString();
+            if ($e instanceof Problem) {
+                $content["hint"] = strip_tags($e->hint);
+                $content["items"] = $e->items;
+            }
         }
         return new Response(-1, "backend_error", $content);
     }
