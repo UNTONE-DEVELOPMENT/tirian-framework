@@ -13,6 +13,7 @@ use Tirian\Config\Project;
 use Tirian\Debug\Timings;
 use Tirian\Frontend\Content;
 use Tirian\Harmony\Harmony;
+use Tirian\Utils\Utils;
 
 class App
 {
@@ -41,20 +42,20 @@ class App
         }
     }
 
-    // src/AppConfig.php is picked up if it exists
+    // site/AppConfig.php is picked up if it exists
     private function LoadAppConfig()
     {
-        $file = Project::Root() . "/src/AppConfig.php";
+        $file = Utils::GetSitePath() . "/AppConfig.php";
         if (!file_exists($file)) {
             return;
         }
 
-        $class = "App\\AppConfig";
+        $class = "Site\\AppConfig";
         if (!class_exists($class)) {
             require_once $file;
         }
         if (!class_exists($class) || !is_subclass_of($class, AppConfigProvider::class)) {
-            throw new RuntimeException("src/AppConfig.php must define $class extending Tirian\\Config\\AppConfigProvider");
+            throw new RuntimeException("site/AppConfig.php must define $class extending Tirian\\Config\\AppConfigProvider");
         }
         $class::Instance();
     }
@@ -90,7 +91,7 @@ class App
         $plugin->Register();
     }
 
-    // every file in $folder becomes a page under $prefix, rendered by $view (a view like *document)
+    // every file in site/Content/$folder becomes a page under $prefix, rendered by $view (a view like *Document)
     function ContentView($folder, $view, $prefix = "/")
     {
         Content::Mount($folder, $view, $prefix);

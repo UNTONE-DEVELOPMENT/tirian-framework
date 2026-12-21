@@ -17,6 +17,7 @@ use Tirian\Internals\RouteBlock;
 use Tirian\Registries\Api as ApiRegistry;
 use Tirian\Registries\DataControllers;
 use Tirian\Registries\Views;
+use Tirian\Utils\Utils;
 
 class Routing
 {
@@ -111,7 +112,7 @@ class Routing
 
         foreach (DataControllers::GetAll() as $name => $class) {
             $ref = new ReflectionClass($class);
-            $basePath = "/" . strtolower(preg_replace('/([A-Z])/', '/$1', lcfirst($name)));
+            $basePath = "/" . Utils::SnakeCase($name);
 
             foreach ($ref->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
                 $attrs = $method->getAttributes(API::class);
@@ -218,7 +219,7 @@ class Routing
     static function HandleView($path, $file)
     {
         self::$path = $path;
-        View::$name = self::NameFor($path);
+        View::$name = Views::NameOf($file);
 
         $block = RouteBlock::Load($file);
         echo View::Render($file, $block);

@@ -15,7 +15,7 @@ class TaskRunner
     {
         if (!Tasks::Has($name)) {
             $file = str_replace(".", "/", $name);
-            throw new RuntimeException("Task '$name' not found, expected src/Tasks/$file.php");
+            throw new RuntimeException("Task '$name' not found, expected site/Tasks/$file.php");
         }
         $class = Tasks::Get($name);
         if (!is_subclass_of($class, Task::class)) {

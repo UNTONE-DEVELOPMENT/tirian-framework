@@ -2,7 +2,7 @@
 
 namespace Tirian;
 
-// tasks live in src/Tasks and extend this
+// tasks live in site/Tasks and extend this
 class Task
 {
     public $taskName = "";

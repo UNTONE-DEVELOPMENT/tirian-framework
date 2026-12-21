@@ -10,21 +10,59 @@ class Views extends FilePathRegistry
 
     protected static function DefaultRoots()
     {
-        return [[Utils::GetAppPath() . "/views", null]];
+        return [[Utils::GetRoutesPath() . "/Views", null]];
     }
 
-    // foo/bar.php and foo.bar.php both become /foo/bar, index becomes /
+    // Foo/Bar.php and Foo.Bar.php both become /foo/bar, GettingStarted becomes /getting_started, Index becomes /
     protected static function Entry($file, $root)
     {
-        $path = static::Relative($file, $root);
-        $path = substr($path, 0, -4);
-        $path = str_replace(".", "/", $path);
+        $name = substr(static::Relative($file, $root), 0, -4);
+        return [static::KeyFor($name), $file];
+    }
 
-        $parts = explode("/", $path);
+    // a view name like *Document or Admin/UserList to its key, /*document or /admin/user_list
+    static function KeyFor($name)
+    {
+        $name = str_replace(".", "/", trim($name, "/"));
+
+        $parts = [];
+        foreach (explode("/", $name) as $part) {
+            $parts[] = self::RoutePart($part);
+        }
         if ($parts[count($parts) - 1] == "index") {
             array_pop($parts);
         }
-        return ["/" . implode("/", $parts), $file];
+        return "/" . implode("/", $parts);
+    }
+
+    // snake_cases everything but {params}, so {userId} stays as it is
+    static function RoutePart($part)
+    {
+        $pieces = preg_split('/(\{\w+\})/', $part, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+        $result = "";
+        foreach ($pieces as $piece) {
+            if (str_starts_with($piece, "{")) {
+                $result .= $piece;
+                continue;
+            }
+            $result .= Utils::SnakeCase($piece);
+        }
+        return $result;
+    }
+
+    // the view's name for its js and css, from where the file sits: Admin/UserList.php is Admin.UserList
+    static function NameOf($file)
+    {
+        foreach (array_reverse(static::Roots()) as $root) {
+            $base = rtrim($root[0], "/") . "/";
+            if (!str_starts_with($file, $base)) {
+                continue;
+            }
+            $name = substr($file, strlen($base), -4);
+            return str_replace("/", ".", $name);
+        }
+        return basename($file, ".php");
     }
 
     // parts starting with * (like *404) are never routed

@@ -31,14 +31,14 @@ class Assets
         return self::$dev;
     }
 
-    // view names become file names in src/js/views: "foo.bar" is foo.bar.js, "item.{id}" is item.id.js
+    // view names become file names in src/JS/Views: "Foo.Bar" is Foo.Bar.js, "Item.{id}" is Item.id.js
     static function ViewFile($name)
     {
         if ($name == "") {
             return null;
         }
         $name = str_replace(["{", "}"], "", $name);
-        return "src/js/views/" . $name . ".js";
+        return "src/JS/Views/" . $name . ".js";
     }
 
     // dev uses the same built files as prod, it only adds the reload listener

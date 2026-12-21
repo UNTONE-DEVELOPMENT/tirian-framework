@@ -11,14 +11,9 @@ class HarmonyCommands extends FileRegistry
         return [Utils::GetFrameworkPath() . "/Harmony/Commands", "Tirian\\Harmony\\Commands"];
     }
 
-    protected static function ExtRoot()
-    {
-        return [Utils::GetCustomPath() . "/HarmonyCommands", "TirianExt\\HarmonyCommands"];
-    }
-
     protected static function DefaultRoots()
     {
-        return [[Utils::GetSrcPath() . "/HarmonyCommands", "App\\HarmonyCommands"]];
+        return [[Utils::GetSitePath() . "/Commands", "Site\\Commands"]];
     }
 
     // commands are named by their $name, or the lowercase class name

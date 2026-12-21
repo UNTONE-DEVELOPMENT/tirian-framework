@@ -214,7 +214,7 @@ class Dev extends HarmonyCommand
     // the same files tirian/vite turns into entries
     private function ViewEntries()
     {
-        $folder = Vite::Dir() . "/src/js/views";
+        $folder = Vite::Dir() . "/src/JS/Views";
         if (!is_dir($folder)) {
             return "";
         }

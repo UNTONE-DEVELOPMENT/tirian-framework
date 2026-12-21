@@ -20,12 +20,12 @@ class Content
     private static $mounts = [];
     private static $pages = null;
 
-    // folder is relative to the site root, view is a view name like *document
+    // folder is relative to site/Content, view is a view name like *Document
     static function Mount($folder, $view, $prefix = "/")
     {
-        $path = Utils::GetRootPath() . "/" . trim($folder, "/");
+        $path = Utils::GetContentPath() . "/" . trim($folder, "/");
         if (!is_dir($path)) {
-            throw new RuntimeException("ContentView folder $folder does not exist");
+            throw new RuntimeException("ContentView folder site/Content/" . trim($folder, "/") . " does not exist");
         }
 
         $prefix = "/" . trim($prefix, "/");
@@ -38,12 +38,12 @@ class Content
         return self::$mounts;
     }
 
-    // the wrapper view's file, from its name like *document
+    // the wrapper view's file, from its name like *Document
     static function ViewFile($view)
     {
-        $key = "/" . trim($view, "/");
+        $key = Views::KeyFor($view);
         if (!Views::Has($key)) {
-            throw new RuntimeException("ContentView view '$view' not found, expected app/views/" . trim($view, "/") . ".php");
+            throw new RuntimeException("ContentView view '$view' not found, expected site/Routes/Views/" . trim($view, "/") . ".php");
         }
         return Views::Get($key);
     }
@@ -75,7 +75,7 @@ class Content
                     "view" => $mount[1],
                     "prefix" => $mount[2],
                     "folder" => $folder,
-                    "index" => $name == "index",
+                    "index" => strtolower($name) == "index",
                     "meta" => self::Split(file_get_contents($file), $file)[0],
                 ];
             }
@@ -183,7 +183,7 @@ class Content
         return [$meta, substr($raw, strlen($match[0]))];
     }
 
-    // routing/route-blocks.md under /docs is /docs/routing/route-blocks, index files are their folder
+    // Routing/RouteBlocks.md under /docs is /docs/routing/route_blocks, Index files are their folder
     private static function RouteFor($folder, $prefix, $file)
     {
         $relative = substr($file, strlen($folder) + 1);
@@ -192,7 +192,10 @@ class Content
             $relative = substr($relative, 0, $dot);
         }
 
-        $parts = explode("/", $relative);
+        $parts = [];
+        foreach (explode("/", $relative) as $part) {
+            $parts[] = Views::RoutePart($part);
+        }
         if ($parts[count($parts) - 1] == "index") {
             array_pop($parts);
         }

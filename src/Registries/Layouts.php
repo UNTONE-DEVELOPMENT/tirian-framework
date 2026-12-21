@@ -10,7 +10,7 @@ class Layouts extends FilePathRegistry
 
     protected static function DefaultRoots()
     {
-        return [[Utils::GetAppPath() . "/layouts", null]];
+        return [[Utils::GetRoutesPath() . "/Layouts", null]];
     }
 
     protected static function Entry($file, $root)

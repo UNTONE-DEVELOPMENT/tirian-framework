@@ -123,7 +123,8 @@ class Scaffold
             "require" => ["tirian/framework" => LocalFramework::$constraint],
         ];
 
-        $data["autoload"] = ["psr-4" => ["App\\" => "src/"]];
+        // app/ is the site's own code, site/ is what tirian reads
+        $data["autoload"] = ["psr-4" => ["App\\" => "app/", "Site\\" => "site/"]];
         // lock for the oldest php the framework supports, so a lock made on a newer php still installs on the server
         $data["config"] = ["platform" => ["php" => "8.2"]];
         return $data;

@@ -11,14 +11,9 @@ class RouteExtensions extends FileRegistry
         return [Utils::GetFrameworkPath() . "/RouteExtensions", "Tirian\\RouteExtensions"];
     }
 
-    protected static function ExtRoot()
-    {
-        return [Utils::GetCustomPath() . "/RouteExtensions", "TirianExt\\RouteExtensions"];
-    }
-
     protected static function DefaultRoots()
     {
-        return [[Utils::GetSrcPath() . "/RouteExtensions", "App\\RouteExtensions"]];
+        return [[Utils::GetRoutesPath() . "/Extensions", "Site\\Routes\\Extensions"]];
     }
 
     // extensions are keyed by their static $key

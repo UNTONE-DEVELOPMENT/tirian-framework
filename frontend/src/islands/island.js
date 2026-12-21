@@ -1,9 +1,9 @@
 // shared by every <x-island> element, the framework adapters only mount and unmount
 
-// island name from the glob keys, "./components/islands/forms/Login.jsx" -> "forms/Login"
+// island name from the glob keys, "./JS/Islands/Forms/Login.jsx" -> "Forms/Login"
 export function IslandName(key) {
     let name = key;
-    const marker = name.lastIndexOf("islands/");
+    const marker = name.toLowerCase().lastIndexOf("islands/");
     if (marker > -1) {
         name = name.slice(marker + "islands/".length);
     }

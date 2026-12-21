@@ -8,7 +8,7 @@ class Api extends Views
 {
     protected static function DefaultRoots()
     {
-        return [[Utils::GetAppPath() . "/api", null]];
+        return [[Utils::GetRoutesPath() . "/Api", null]];
     }
 
     // same as views, but everything lives under /api

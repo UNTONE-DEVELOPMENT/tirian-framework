@@ -4,7 +4,7 @@ namespace Tirian\Registries;
 
 use RuntimeException;
 
-// one registry per subclass: framework -> plugin entries -> TirianExt -> site roots, later wins
+// one registry per subclass: framework -> plugin entries -> site roots, later wins
 abstract class FileRegistry
 {
     protected static $recursive = false;
@@ -13,11 +13,6 @@ abstract class FileRegistry
 
     // roots are [path, namespace] pairs
     protected static function FrameworkRoot()
-    {
-        return null;
-    }
-
-    protected static function ExtRoot()
     {
         return null;
     }
@@ -74,7 +69,7 @@ abstract class FileRegistry
         self::$state[$class]["cache"] = null;
     }
 
-    // folders from plugins, below TirianExt and the site
+    // folders from plugins, below the site
     static function AddPluginRoot($path, $namespace = null)
     {
         $class = self::State();
@@ -99,7 +94,7 @@ abstract class FileRegistry
         return $siteRoots;
     }
 
-    // every root in load order: framework, plugins, TirianExt, site
+    // every root in load order: framework, plugins, site
     protected static function Roots()
     {
         $class = self::State();
@@ -111,11 +106,6 @@ abstract class FileRegistry
         }
         foreach (self::$state[$class]["pluginRoots"] as $root) {
             $roots[] = $root;
-        }
-
-        $ext = static::ExtRoot();
-        if ($ext !== null) {
-            $roots[] = $ext;
         }
 
         foreach (static::SiteRoots() as $root) {
@@ -141,11 +131,6 @@ abstract class FileRegistry
             $entries = array_merge($entries, static::Scan($root));
         }
         $entries = array_merge($entries, self::$state[$class]["added"]);
-
-        $ext = static::ExtRoot();
-        if ($ext !== null) {
-            $entries = array_merge($entries, static::Scan($ext));
-        }
 
         $siteRoots = self::$state[$class]["siteRoots"];
         if ($siteRoots === null) {

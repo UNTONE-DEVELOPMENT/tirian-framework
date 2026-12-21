@@ -75,7 +75,7 @@ class View
                 throw new RuntimeException("Layouts are nested more than 10 deep, is layout '$name' loading itself?");
             }
             if (!Layouts::Has($name)) {
-                throw new RuntimeException("Layout '$name' not found, expected app/layouts/$name.php");
+                throw new RuntimeException("Layout '$name' not found, expected site/Routes/Layouts/$name.php");
             }
 
             $timing = new Timings("layout " . $name);

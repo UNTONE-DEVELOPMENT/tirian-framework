@@ -33,7 +33,7 @@ function readJson(file) {
 }
 
 function listViewEntries(root) {
-    const viewsDir = path.join(root, "src/js/views");
+    const viewsDir = path.join(root, "src/JS/Views");
     const entries = {};
     if (!fs.existsSync(viewsDir)) {
         return entries;
@@ -44,9 +44,9 @@ function listViewEntries(root) {
             continue;
         }
         let name = path.basename(file, ".js");
-        // the main entry is called index, so a view called index gets another name
-        if (name === "index") {
-            name = "index-view";
+        // the main entry is called index, so a view called Index gets another name
+        if (name.toLowerCase() === "index") {
+            name = name + "-view";
         }
         entries[name] = path.join(viewsDir, file);
     }

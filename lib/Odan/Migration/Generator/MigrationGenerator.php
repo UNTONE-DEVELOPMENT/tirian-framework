@@ -153,8 +153,8 @@ final class MigrationGenerator
         }
 
         // Compute the file path
-        // tirian: mapClassNameToFileName is deprecated in phinx 0.16
-        $fileName = Util::getCurrentTimestamp() . Util::toSnakeCase($className) . '.php';
+        // tirian: site files are PascalCase, phinx reads 20261220010000_UsersAndNotes.php fine
+        $fileName = Util::getCurrentTimestamp() . '_' . $className . '.php';
         $filePath = $path . DIRECTORY_SEPARATOR . $fileName;
 
         if (is_file($filePath)) {

@@ -13,17 +13,12 @@ class Tasks extends FileRegistry
         return [Utils::GetFrameworkPath() . "/Tasks", "Tirian\\Tasks"];
     }
 
-    protected static function ExtRoot()
-    {
-        return [Utils::GetCustomPath() . "/Tasks", "TirianExt\\Tasks"];
-    }
-
     protected static function DefaultRoots()
     {
-        return [[Utils::GetSrcPath() . "/Tasks", "App\\Tasks"]];
+        return [[Utils::GetSitePath() . "/Tasks", "Site\\Tasks"]];
     }
 
-    // Single/PortfolioKeys.php is Single.PortfolioKeys, class App\Tasks\Single\PortfolioKeys
+    // Single/PortfolioKeys.php is Single.PortfolioKeys, class Site\Tasks\Single\PortfolioKeys
     protected static function Entry($file, $root)
     {
         $relative = substr($file, strlen(rtrim($root[0], "/") . "/"), -4);

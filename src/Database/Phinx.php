@@ -38,7 +38,7 @@ class Phinx
         return new Config([
             "paths" => [
                 "migrations" => $folders,
-                "seeds" => Utils::GetDatabasePath() . "/seeds",
+                "seeds" => Utils::GetDatabasePath() . "/Seeds",
             ],
             "environments" => [
                 "default_migration_table" => "System_Phinx",
@@ -56,7 +56,7 @@ class Phinx
             ],
             "version_order" => "creation",
             "migration_base_class" => Migration::class,
-            "schema_file" => Utils::GetDatabasePath() . "/schema.php",
+            "schema_file" => Utils::GetDatabasePath() . "/Schema.php",
             "foreign_keys" => false,
             "ignore_tables" => Migrations::OwnedTables(),
         ]);
@@ -116,7 +116,7 @@ class Phinx
     // database/schema.php, what db:generate diffs against
     static function SavedSchema()
     {
-        $file = Utils::GetDatabasePath() . "/schema.php";
+        $file = Utils::GetDatabasePath() . "/Schema.php";
         if (!file_exists($file)) {
             return [];
         }
@@ -125,7 +125,7 @@ class Phinx
 
     static function SaveSchema($schema)
     {
-        $file = Utils::GetDatabasePath() . "/schema.php";
+        $file = Utils::GetDatabasePath() . "/Schema.php";
         file_put_contents($file, "<?php\n\nreturn " . var_export($schema, true) . ";");
     }
 

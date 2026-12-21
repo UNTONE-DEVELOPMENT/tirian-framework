@@ -81,7 +81,7 @@ class ViewManager
                 throw new RuntimeException("Views require each other in a loop at $key");
             }
             if (!isset($views[$key])) {
-                throw new RuntimeException("A view requires $key, but there is no src/Views/$key.php");
+                throw new RuntimeException("A view requires $key, but there is no site/Database/Views/$key.php");
             }
 
             $visiting[$key] = true;

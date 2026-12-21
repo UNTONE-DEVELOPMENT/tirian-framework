@@ -17,7 +17,7 @@ class Migrations extends FileRegistry
 
     protected static function DefaultRoots()
     {
-        return [[Utils::GetDatabasePath() . "/migrations", null]];
+        return [[Utils::GetDatabasePath() . "/Migrations", null]];
     }
 
     // site folders come first, db:create and db:generate write into the first one
