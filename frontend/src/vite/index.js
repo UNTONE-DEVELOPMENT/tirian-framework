@@ -132,6 +132,14 @@ export async function tirian(overrides = {}, modify = null) {
         plugins.push(reactModule.default());
     }
 
+    if (tirianJson.frontend && tirianJson.frontend.svelte === true) {
+        const svelteModule = await importFromSite(root, "@sveltejs/vite-plugin-svelte");
+        if (svelteModule === null) {
+            throw new Error("tirian: tirian.json has frontend.svelte = true but @sveltejs/vite-plugin-svelte is not installed. run: npm install -D @sveltejs/vite-plugin-svelte svelte");
+        }
+        plugins.push(svelteModule.svelte());
+    }
+
     plugins.push(reloadPlugin([
         path.join(siteRoot, "app"),
         path.join(siteRoot, "src"),
@@ -148,7 +156,7 @@ export async function tirian(overrides = {}, modify = null) {
         base: "/dist/",
         plugins,
         resolve: {
-            // the package is a symlink, react and friends must resolve from the site
+            // the package is a symlink, react, svelte and friends must resolve from the site
             preserveSymlinks: true,
         },
         build: {

@@ -11,7 +11,7 @@ use Tirian\Internals\Shell;
 class NewSite extends HarmonyCommand
 {
     public static $name = "new";
-    public static $description = "create a site: new <folder> [--react] [--framework <path>] [--no-install]";
+    public static $description = "create a site: new <folder> [--react] [--svelte] [--framework <path>] [--no-install]";
     public static $allowInvalidConfig = true;
     // set by the harmony script in the framework folder, used when --framework isn't given
     public static $defaultFramework = "";
@@ -20,6 +20,7 @@ class NewSite extends HarmonyCommand
     {
         $target = null;
         $react = false;
+        $svelte = false;
         $install = true;
         $framework = self::$defaultFramework;
 
@@ -27,6 +28,8 @@ class NewSite extends HarmonyCommand
             $param = $params[$i];
             if ($param == "--react") {
                 $react = true;
+            } elseif ($param == "--svelte") {
+                $svelte = true;
             } elseif ($param == "--no-install") {
                 $install = false;
             } elseif ($param == "--framework") {
@@ -59,13 +62,13 @@ class NewSite extends HarmonyCommand
         }
         $target = rtrim(realpath($target), "/");
 
-        return self::Build($target, basename($target), $react, $framework, $install);
+        return self::Build($target, basename($target), ["react" => $react, "svelte" => $svelte], $framework, $install);
     }
 
     // shared with init
-    static function Build($target, $name, $react, $framework, $install)
+    static function Build($target, $name, $options, $framework, $install)
     {
-        $written = Scaffold::Create($target, $name, ["react" => $react]);
+        $written = Scaffold::Create($target, $name, $options);
         echo "Created " . count($written) . " files in $target\n";
 
         if (!$install) {

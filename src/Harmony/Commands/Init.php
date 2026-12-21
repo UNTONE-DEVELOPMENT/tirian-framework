@@ -7,12 +7,13 @@ use Tirian\Harmony\HarmonyCommand;
 
 class Init extends HarmonyCommand
 {
-    public static $description = "scaffold a site in the current folder, existing files are kept: init [--react] [--framework <path>] [--no-install]";
+    public static $description = "scaffold a site in the current folder, existing files are kept: init [--react] [--svelte] [--framework <path>] [--no-install]";
     public static $allowInvalidConfig = true;
 
     function Run($params)
     {
         $react = false;
+        $svelte = false;
         $install = true;
         $framework = NewSite::$defaultFramework;
 
@@ -20,6 +21,8 @@ class Init extends HarmonyCommand
             $param = $params[$i];
             if ($param == "--react") {
                 $react = true;
+            } elseif ($param == "--svelte") {
+                $svelte = true;
             } elseif ($param == "--no-install") {
                 $install = false;
             } elseif ($param == "--framework") {
@@ -37,6 +40,6 @@ class Init extends HarmonyCommand
         }
 
         $target = getcwd();
-        return NewSite::Build($target, basename($target), $react, $framework, $install);
+        return NewSite::Build($target, basename($target), ["react" => $react, "svelte" => $svelte], $framework, $install);
     }
 }

@@ -186,14 +186,29 @@ class View
         }
     }
 
-    // mounted by tirian/react, D2.ReactIsland is the js side
-    static function ReactIsland($name, $props = [], $className = "")
+    // mounted by tirian/react or tirian/svelte, D2.Island is the js side
+    static function Island($type, $name, $props = [], $className = "")
     {
+        if (!preg_match('/^[a-z]+$/', $type)) {
+            throw new RuntimeException("Island type must be lowercase letters, got $type");
+        }
+
         $class = "";
         if ($className != "") {
             $class = ' class="' . e($className) . '"';
         }
-        echo '<react-island island="' . e($name) . '"' . $class . '><script type="application/json">' . json_encode($props, JSON_HEX_TAG) . '</script></react-island>';
+        $tag = $type . "-island";
+        echo '<' . $tag . ' island="' . e($name) . '"' . $class . '><script type="application/json">' . json_encode($props, JSON_HEX_TAG) . '</script></' . $tag . '>';
+    }
+
+    static function ReactIsland($name, $props = [], $className = "")
+    {
+        self::Island("react", $name, $props, $className);
+    }
+
+    static function SvelteIsland($name, $props = [], $className = "")
+    {
+        self::Island("svelte", $name, $props, $className);
     }
 
     // outputs the bundle tags for a view, the current view when no name is given

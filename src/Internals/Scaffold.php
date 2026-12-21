@@ -12,7 +12,7 @@ class Scaffold
         return dirname(__DIR__, 2) . "/scaffold";
     }
 
-    // options: react (bool)
+    // options: react (bool), svelte (bool)
     // returns the files that were written
     static function Create($target, $name, $options)
     {
@@ -105,7 +105,10 @@ class Scaffold
     {
         return [
             "name" => $name,
-            "frontend" => ["react" => $options["react"]],
+            "frontend" => [
+                "react" => $options["react"],
+                "svelte" => $options["svelte"],
+            ],
         ];
     }
 
@@ -149,6 +152,10 @@ class Scaffold
             $data["dependencies"]["react"] = "^19.0.0";
             $data["dependencies"]["react-dom"] = "^19.0.0";
             $data["devDependencies"]["@vitejs/plugin-react"] = "^5.0.0";
+        }
+        if ($options["svelte"]) {
+            $data["dependencies"]["svelte"] = "^5.46.4";
+            $data["devDependencies"]["@sveltejs/vite-plugin-svelte"] = "^7.0.0";
         }
         return $data;
     }

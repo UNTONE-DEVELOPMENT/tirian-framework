@@ -86,16 +86,25 @@ export class D2 {
         return D2._createElement(tag, className, children, attr);
     }
 
-    // the js side of View::ReactIsland, props go straight onto the element so they don't need to be json
-    // name: the path under components/islands, without .jsx. tirian/react has to be mounted for it to render
-    static ReactIsland(name, props = {}, className = "") {
-        const island = document.createElement("react-island");
+    // the js side of View::Island, props go straight onto the element so they don't need to be json
+    // type: react or svelte, name: the path under components/islands without the extension.
+    // tirian/react or tirian/svelte has to be mounted for it to render
+    static Island(type, name, props = {}, className = "") {
+        const island = document.createElement(type + "-island");
         island.setAttribute("island", name);
         if (className) island.className = className;
         // before it's inserted, connectedCallback reads these
         island.islandProps = props;
         if (D2._currentParent) D2._currentParent.appendChild(island);
         return island;
+    }
+
+    static ReactIsland(name, props = {}, className = "") {
+        return D2.Island("react", name, props, className);
+    }
+
+    static SvelteIsland(name, props = {}, className = "") {
+        return D2.Island("svelte", name, props, className);
     }
 
     static Text(tag, text = "", className = "") {
