@@ -24,12 +24,12 @@ class SameOrigin extends RouteExtension
             $source = $_SERVER['HTTP_REFERER'] ?? "";
         }
         if ($source == "") {
-            throw ViewStop::Message(403, "no_permission");
+            throw ViewStop::Message(403, "no_permission", [], "restricted");
         }
 
         $parts = parse_url($source);
         if (!isset($parts["host"])) {
-            throw ViewStop::Message(403, "no_permission");
+            throw ViewStop::Message(403, "no_permission", [], "restricted");
         }
         $host = $parts["host"];
         if (isset($parts["port"])) {
@@ -41,7 +41,7 @@ class SameOrigin extends RouteExtension
                 return;
             }
         }
-        throw ViewStop::Message(403, "no_permission");
+        throw ViewStop::Message(403, "no_permission", [], "restricted");
     }
 
     // the host the request was sent to, and the host from URL

@@ -35,7 +35,7 @@ class RateLimit extends RouteExtension
 
         if ($result[0] > $count) {
             $retry = max(1, $result[1] - time());
-            throw ViewStop::Message(429, "rate_limited", ["Retry-After" => $retry]);
+            throw ViewStop::Message(429, "rate_limited", ["Retry-After" => $retry], "rate_limited");
         }
     }
 }

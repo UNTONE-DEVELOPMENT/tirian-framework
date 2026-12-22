@@ -2,6 +2,7 @@
 
 namespace Tirian\Plugins\Session\RouteExtensions;
 
+use Tirian\API\Response;
 use Tirian\Plugins\Session\Session;
 use Tirian\Routing;
 use Tirian\RouteExtension;
@@ -18,7 +19,11 @@ class RequireLogin extends RouteExtension
         }
 
         if (Routing::IsApi()) {
-            throw ViewStop::Message(403, "no_permission");
+            $status = 401;
+            if (!Response::HasAlerts()) {
+                $status = 403;
+            }
+            throw ViewStop::Message($status, "no_permission", [], "logged_out");
         }
 
         if ($_SERVER['REQUEST_METHOD'] == "GET") {

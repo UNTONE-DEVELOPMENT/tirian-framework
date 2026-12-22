@@ -12,6 +12,9 @@ function installEscape() {
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape") return;
 
+        // a lightbox on top closes itself first
+        if (document.querySelector(".pswp") !== null) return;
+
         // Modal.close() removes the element directly, so drop anything that's already gone
         Overlay.open = Overlay.open.filter(o => o.overlay.isConnected && !o.overlay.classList.contains("overlay-close"));
 
@@ -102,7 +105,7 @@ export class Modal {
 
         if (icon != null) {
             var elicon = D2.Div("icon");
-            var eliconInner = D2.LucideIcon(icon.name);
+            var eliconInner = D2.Icon(icon.name);
             elicon.appendChild(eliconInner);
             inner.prepend(elicon);
             elicon.style = "--col: " + icon.colour;

@@ -8,12 +8,15 @@ use Tirian\Debug\Timings;
 use Tirian\DX\Problem;
 use Tirian\Errors;
 
-// success is true, false, -1 (backend error) or -2 (message for the user)
+// success is true or false, alert tells the frontend's request helper to deal with it
 class Response
 {
     public $success = true;
     public $message = "";
     public $content = [];
+    public $alert = null;
+
+    private static $withoutAlerts = [];
 
     public function __construct($success = true, string $message = "", $content = [])
     {
@@ -22,13 +25,46 @@ class Response
         $this->content = $content;
     }
 
-    // -2: a message the frontend shows to the user
-    public static function UserError(string $message, $content = [])
+    // the frontend shows a toast for it and stops, or runs what Requests.OnAlert has for it
+    public static function Alert(string $alert, string $message = "", $content = [])
     {
-        return new Response(-2, $message, $content);
+        $response = new Response(false, $message, $content);
+        $response->alert = $alert;
+        return $response;
     }
 
-    // -1: unexpected backend error, content has what the frontend error dialog shows
+    // a message the frontend shows to the user, the page carries on
+    public static function UserError(string $message, $content = [])
+    {
+        return self::Alert("message", $message, $content);
+    }
+
+    // the user isn't allowed to do this
+    public static function Restricted(string $message = "", $content = [])
+    {
+        return self::Alert("restricted", $message, $content);
+    }
+
+    // paths other apps depend on, these and everything under them keep answering like before alerts existed
+    // call it before new App(), so it counts for errors in there too
+    public static function WithoutAlerts($paths)
+    {
+        self::$withoutAlerts = array_merge(self::$withoutAlerts, $paths);
+    }
+
+    public static function HasAlerts()
+    {
+        $current = parse_url($_SERVER['REQUEST_URI'] ?? "/", PHP_URL_PATH);
+        $current = trim((string)$current, "/") . "/";
+        foreach (self::$withoutAlerts as $path) {
+            if (str_starts_with($current, trim($path, "/") . "/")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // unexpected backend error, content has what the frontend error dialog shows
     public static function BackendError(Throwable $e)
     {
         error_log("Tirian backend error: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
@@ -51,7 +87,7 @@ class Response
                 $content["items"] = $e->items;
             }
         }
-        return new Response(-1, "backend_error", $content);
+        return self::Alert("system_error", "backend_error", $content);
     }
 
     // what api files and data controllers return becomes the body
@@ -72,15 +108,31 @@ class Response
 
     public function Return()
     {
-        $data = [
-            "success" => $this->success,
-            "message" => $this->message,
-            "content" => $this->content,
-        ];
+        $data = $this->Status();
+        $data["message"] = $this->message;
+        $data["content"] = $this->content;
         if (Timings::Enabled()) {
             $data["timings"] = Timings::Get();
         }
         return $data;
+    }
+
+    // success and the alert, or the numbers that were there before alerts
+    private function Status()
+    {
+        if ($this->alert === null) {
+            return ["success" => $this->success];
+        }
+        if (self::HasAlerts()) {
+            return ["success" => $this->success, "alert" => $this->alert];
+        }
+        if ($this->alert == "system_error") {
+            return ["success" => -1];
+        }
+        if ($this->alert == "message") {
+            return ["success" => -2];
+        }
+        return ["success" => $this->success];
     }
 
     public function ReturnJson()
@@ -91,12 +143,10 @@ class Response
         Timings::FinishAll();
 
         if (isset($_REQUEST['compress'])) {
-            $data = [
-                '_dev' => "Compressed response. Remove 'compress' parameter for human-readable form.",
-                'success' => $this->success,
-                'message' => $this->message,
-                'content' => $this->_pack($this->content),
-            ];
+            $data = ['_dev' => "Compressed response. Remove 'compress' parameter for human-readable form."];
+            $data = array_merge($data, $this->Status());
+            $data['message'] = $this->message;
+            $data['content'] = $this->_pack($this->content);
 
             if (!headers_sent()) {
                 header('Content-Encoding: gzip');

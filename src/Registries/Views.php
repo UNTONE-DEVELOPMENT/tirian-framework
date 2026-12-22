@@ -21,9 +21,12 @@ class Views extends FilePathRegistry
     }
 
     // a view name like *Document or Admin/UserList to its key, /*document or /admin/user_list
+    // [.] is a real dot, Sitemap[.]xml is /sitemap.xml
     static function KeyFor($name)
     {
-        $name = str_replace(".", "/", trim($name, "/"));
+        $name = str_replace("[.]", "\0", trim($name, "/"));
+        $name = str_replace(".", "/", $name);
+        $name = str_replace("\0", ".", $name);
 
         $parts = [];
         foreach (explode("/", $name) as $part) {
@@ -35,10 +38,10 @@ class Views extends FilePathRegistry
         return "/" . implode("/", $parts);
     }
 
-    // snake_cases everything but {params}, so {userId} stays as it is
+    // snake_cases everything but {params} and {catchAlls*}, so {userId} stays as it is
     static function RoutePart($part)
     {
-        $pieces = preg_split('/(\{\w+\})/', $part, -1, PREG_SPLIT_DELIM_CAPTURE);
+        $pieces = preg_split('/(\{\w+\*?\})/', $part, -1, PREG_SPLIT_DELIM_CAPTURE);
 
         $result = "";
         foreach ($pieces as $piece) {

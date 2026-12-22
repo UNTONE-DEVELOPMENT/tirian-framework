@@ -1,7 +1,11 @@
+import { Icons, TirianIcons } from "./icons.js";
 import { timeAgo, timeAgoApprox, timeAgoLarge } from "./utils/timeago.js";
 
 export class D2 {
     static _currentParent = null;
+
+    // what D2.Icon uses, one of Icons or a site's own like "anthera-{name}"
+    static IconDefault = Icons.Lucide_Regular;
 
     static _appendChildren(parent, children) {
         if (typeof children === "function") {
@@ -73,9 +77,12 @@ export class D2 {
     }
 
     static Icon(name, children) {
-        const icon = D2._createElement("i", `icon ${name}`, children);
-        icon.setAttribute("data-lucide", name);
-        return icon;
+        return D2.IconExt(name, D2.IconDefault, children);
+    }
+
+    // an icon from one type only, D2.IconExt("heart", Icons.Phosphor_Fill)
+    static IconExt(name, type, children) {
+        return D2._createElement("i", type.replaceAll("{name}", name), children);
     }
 
     static Custom(tag, className, children) {
@@ -174,9 +181,8 @@ export class D2 {
         return pageEl;
     }
 
-    static OTabArea(className, name, defaultPage, options, children) {
+    static OTabArea(className, name, defaultPage, options = [], children) {
         const area = D2.Div(className);
-        area.setAttribute("otab-no-replace", "");
         area.setAttribute("otab-default", defaultPage);
         area.setAttribute("otab-container", name);
         for (var option of options) {
@@ -186,20 +192,30 @@ export class D2 {
         return area;
     }
 
-    static SimpleIcon(icon) {
+    static BrandIcon(icon) {
         const i = document.createElement("i");
-        i.setAttribute("simple-icon", icon);
+        i.setAttribute("brand", icon);
         if (D2._currentParent) D2._currentParent.appendChild(i);
         return i;
+    }
+
+    static SimpleIcon(icon) {
+        return D2.BrandIcon(icon);
     }
 
     static BaseIcon(icon) {
         const i = document.createElement("i");
-        i.classList.add(icon);
+        i.className = icon;
         if (D2._currentParent) D2._currentParent.appendChild(i);
         return i;
     }
 
+    // for tirian's own widgets, sites can swap these with TirianIcons
+    static TirianIcon(icon) {
+        return D2.BaseIcon(TirianIcons[icon]);
+    }
+
+    // always lucide, whatever the default is
     static LucideIcon(icon) {
         const i = document.createElement("i");
         i.setAttribute("data-lucide", icon);
@@ -215,7 +231,7 @@ export class D2 {
 
     static IconButton(icon, text, type = "", buttonType = "button icon-button") {
         const button = D2._interactableBase("", type, buttonType);
-        const iconEl = D2.LucideIcon(icon);
+        const iconEl = D2.Icon(icon);
         button.appendChild(iconEl);
         if (text !== "") {
             const textEl = D2.Text("p", text);
@@ -255,6 +271,28 @@ export class D2 {
         textarea.rows = rows;
         if (D2._currentParent) D2._currentParent.appendChild(textarea);
         return textarea;
+    }
+
+    // a searchable-dropdown, .value works like a select's. options are [{ name, value }]
+    // the element isn't imported here since it uses D2 itself, start-base.js does that
+    static Dropdown(options, value, searchable = false, onChange = null) {
+        const dropdown = D2.Custom("searchable-dropdown");
+        dropdown.searchable = searchable;
+
+        const items = options.filter((option) => option.category === undefined || option.category === null);
+        let index = items.findIndex((item) => item.value == value);
+        if (index === -1) {
+            index = 0;
+        }
+
+        dropdown.create(options, "name", index);
+        // set after create(), that runs it for the default too
+        dropdown.callback = (item, previous) => {
+            if (onChange === null) return;
+            if (previous !== null && item.value === previous.value) return;
+            onChange(item.value);
+        };
+        return dropdown;
     }
 
     static LimitedInput(label, type, limit) {

@@ -63,7 +63,7 @@ class Maintenance
         header("Cache-Control: no-store");
 
         if (Routing::IsApi()) {
-            $response = new Response(false, "maintenance");
+            $response = Response::Alert("maintenance", "maintenance");
             echo $response->ReturnJson();
             return true;
         }

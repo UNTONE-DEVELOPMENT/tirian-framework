@@ -29,6 +29,7 @@ service.config = config;
 service.site = process.env.TIRIAN_SITE;
 service.services = JSON.parse(process.env.TIRIAN_SERVICES);
 service.plugins = JSON.parse(process.env.TIRIAN_PLUGINS);
+service.fastTasks = JSON.parse(process.env.TIRIAN_FAST_TASKS);
 
 let stopping = false;
 

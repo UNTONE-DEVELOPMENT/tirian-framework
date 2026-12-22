@@ -23,10 +23,12 @@ class ViewStop extends Exception
     }
 
     // json for api routes, plain text for pages
-    static function Message($status, $message, $headers = [])
+    // $alert is what the frontend's request helper should do about it, see Response::Alert
+    static function Message($status, $message, $headers = [], $alert = null)
     {
         if (Routing::IsApi()) {
             $response = new Response(false, $message);
+            $response->alert = $alert;
             $headers["Content-Type"] = "application/json";
             return new ViewStop($status, null, $response->ReturnJson(), $headers);
         }

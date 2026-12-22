@@ -1,0 +1,24 @@
+@layer tirian {
+    .image-cropper {
+        width: 560px;
+
+        .image-cropper-area {
+            display: flex;
+            justify-content: center;
+        }
+
+        .image-cropper-canvas {
+            display: block;
+            width: min(100%, calc(60vh * var(--ratio)));
+            height: auto;
+            aspect-ratio: var(--ratio);
+            border-radius: var(--t-radius-small);
+            cursor: crosshair;
+            touch-action: none;
+        }
+
+        .buttons {
+            flex-wrap: wrap;
+        }
+    }
+}

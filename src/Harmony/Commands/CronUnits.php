@@ -5,12 +5,13 @@ namespace Tirian\Harmony\Commands;
 use Tirian\Config\Project;
 use Tirian\Harmony\HarmonyCommand;
 use Tirian\Internals\Shell;
+use Tirian\Internals\TaskRunner;
 use Tirian\Utils\Utils;
 
 class CronUnits extends HarmonyCommand
 {
     public static $name = "cron:units";
-    public static $description = "print the systemd service and timer that run harmony cron every minute";
+    public static $description = "print the systemd units that run harmony cron every minute, and cron:fast if the site needs it";
     public static $allowInvalidConfig = true;
 
     function Run($params)
@@ -41,7 +42,32 @@ class CronUnits extends HarmonyCommand
         echo "[Install]\n";
         echo "WantedBy=timers.target\n\n";
 
-        echo "# then: systemctl daemon-reload && systemctl enable --now $name.timer\n";
+        $units = "$name.timer";
+        if (count(TaskRunner::FastTasks()) > 0) {
+            $this->FastUnit("$name-fast", $root, $php, $user);
+            $units .= " $name-fast.service";
+        }
+
+        echo "# then: systemctl daemon-reload && systemctl enable --now $units\n";
         return 0;
+    }
+
+    private function FastUnit($name, $root, $php, $user)
+    {
+        echo "# /etc/systemd/system/$name.service\n";
+        echo "[Unit]\n";
+        echo "Description=" . Project::Name() . " tirian tasks that run more than once a minute\n";
+        echo "After=network.target mysql.service\n";
+        // otherwise systemd can give up on it while the database is down
+        echo "StartLimitIntervalSec=0\n\n";
+        echo "[Service]\n";
+        echo "User=$user\n";
+        echo "WorkingDirectory=$root\n";
+        echo "ExecStart=$php $root/harmony cron:fast\n";
+        // it exits on purpose after a deploy, this brings it back on the new code
+        echo "Restart=always\n";
+        echo "RestartSec=2\n\n";
+        echo "[Install]\n";
+        echo "WantedBy=multi-user.target\n\n";
     }
 }

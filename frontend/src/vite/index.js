@@ -1,8 +1,10 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { BuildIconFont, IconFontCss, SvgToGlyph } from "./icon-font.js";
 
 // the package is usually a symlink out of node_modules, so plain imports of
 // vite would resolve from the framework folder. fall back to the site's own copy
@@ -158,22 +160,159 @@ function reloadPlugin(watchDirs) {
     };
 }
 
-// every simple-icons and lucide svg into the build, tirian/ui fetches the ones a page uses
-function iconsPlugin() {
+// every simple-icons svg into the build, tirian/ui fetches the ones a page uses.
+// browsers keep them for a year, so the version is in the folder's name
+function brandIconsPlugin() {
+    // the package doesn't export package.json, any icon finds the folder
+    const require = createRequire(import.meta.url);
+    const icons = path.dirname(require.resolve("simple-icons/icons/github.svg"));
+    const version = readJson(path.join(icons, "../package.json")).version;
+    const folder = "brand-icons-" + version;
     let outDir = null;
     return {
-        name: "tirian:icons",
-        apply: "build",
+        name: "tirian:brand-icons",
+        config() {
+            return { define: { "import.meta.env.TIRIAN_BRAND_ICONS": JSON.stringify(folder) } };
+        },
         configResolved(config) {
             outDir = path.resolve(config.root, config.build.outDir);
         },
         writeBundle() {
-            // the package doesn't export package.json, any icon finds the folder
-            const require = createRequire(import.meta.url);
-            const brand = path.dirname(require.resolve("simple-icons/icons/github.svg"));
-            fs.cpSync(brand, path.join(outDir, "brand-icons"), { recursive: true });
-            const lucide = path.dirname(require.resolve("lucide-static/icons/check.svg"));
-            fs.cpSync(lucide, path.join(outDir, "lucide-icons"), { recursive: true });
+            // dev keeps the old build around, no need to copy all 3,400 again
+            if (fs.existsSync(path.join(outDir, folder))) {
+                return;
+            }
+            // renamed at the end, so a build that's stopped halfway doesn't leave half of them
+            const copying = path.join(outDir, folder + "-copying");
+            fs.cpSync(icons, copying, { recursive: true });
+            fs.renameSync(copying, path.join(outDir, folder));
+        }
+    };
+}
+
+function findSvgs(dir) {
+    const files = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            files.push(...findSvgs(full));
+        } else if (entry.name.endsWith(".svg")) {
+            files.push(full);
+        }
+    }
+    return files.sort();
+}
+
+// Social/FoxPlus.svg is social-fox-plus
+function iconName(file) {
+    return file
+        .replace(/\.svg$/, "")
+        .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
+        .replace(/[^a-zA-Z0-9]+/g, "-")
+        .toLowerCase();
+}
+
+// a folder in src/Icons is a font, its name is what every class starts with
+async function buildSiteFont(folder, prefix, out) {
+    const icons = {};
+    for (const file of findSvgs(folder)) {
+        try {
+            icons[iconName(path.relative(folder, file))] = await SvgToGlyph(fs.readFileSync(file, "utf8"));
+        } catch (e) {
+            throw new Error("tirian: couldn't turn " + file + " into an icon: " + e.message);
+        }
+    }
+    if (Object.keys(icons).length === 0) {
+        return null;
+    }
+
+    const { woff2, codes } = await BuildIconFont(prefix + "-icons", icons);
+    // the hash is so a changed icon changes the css too
+    const hash = createHash("sha256").update(woff2).digest("hex").slice(0, 8);
+    const font = prefix + "-" + hash + ".woff2";
+    const css = IconFontCss(prefix + "-icons", font, codes, (name) => [`.${prefix}-${name}`], [`[class*="${prefix}-"]`]);
+    fs.writeFileSync(path.join(out, font), woff2);
+    fs.writeFileSync(path.join(out, prefix + ".css"), css);
+    return path.join(out, prefix + ".css");
+}
+
+// a site's own icons, StartTirian imports this. empty when there's no src/Icons
+function siteIconsPlugin(root) {
+    const id = "virtual:tirian/site-icons";
+    const folder = path.join(root, "src/Icons");
+    const out = path.join(root, "node_modules/.tirian-icons");
+    return {
+        name: "tirian:site-icons",
+        resolveId(source) {
+            if (source === id) {
+                return "\0" + id;
+            }
+        },
+        async load(source) {
+            if (source !== "\0" + id) {
+                return;
+            }
+            if (!fs.existsSync(folder)) {
+                return "export {};";
+            }
+
+            fs.rmSync(out, { recursive: true, force: true });
+            fs.mkdirSync(out, { recursive: true });
+
+            const imports = [];
+            this.addWatchFile(folder);
+            for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+                if (!entry.isDirectory()) {
+                    continue;
+                }
+                const from = path.join(folder, entry.name);
+                for (const file of findSvgs(from)) {
+                    this.addWatchFile(file);
+                }
+                const css = await buildSiteFont(from, iconName(entry.name), out);
+                if (css !== null) {
+                    imports.push(`import ${JSON.stringify(css)};`);
+                }
+            }
+            return imports.join("\n") + "\nexport {};";
+        }
+    };
+}
+
+// what StartTirian mounts. only the frameworks turned on in tirian.json are in it, so the others never get built
+function islandsPlugin(frontend) {
+    const id = "virtual:tirian/islands";
+    return {
+        name: "tirian:islands",
+        resolveId(source) {
+            if (source === id) {
+                return "\0" + id;
+            }
+        },
+        load(source) {
+            if (source !== "\0" + id) {
+                return;
+            }
+
+            const imports = [];
+            const mounts = [];
+            if (frontend.react === true) {
+                const file = fileURLToPath(new URL("../react/island.js", import.meta.url));
+                imports.push(`import { MountIslands as MountReact } from ${JSON.stringify(file)};`);
+                mounts.push(`    MountReact(import.meta.glob("/src/JS/Islands/**/*.{jsx,tsx}"), options.react);`);
+            }
+            if (frontend.svelte === true) {
+                const file = fileURLToPath(new URL("../svelte/island.js", import.meta.url));
+                imports.push(`import { MountIslands as MountSvelte } from ${JSON.stringify(file)};`);
+                mounts.push(`    MountSvelte(import.meta.glob("/src/JS/Islands/**/*.svelte"), options.svelte);`);
+            }
+
+            return [
+                ...imports,
+                "export function MountSiteIslands(options) {",
+                ...mounts,
+                "}",
+            ].join("\n");
         }
     };
 }
@@ -229,7 +368,10 @@ export async function tirian(overrides = {}, modify = null) {
         plugins.push(svelteModule.svelte());
     }
 
-    plugins.push(iconsPlugin());
+    plugins.push(brandIconsPlugin());
+    plugins.push(siteIconsPlugin(root));
+
+    plugins.push(islandsPlugin(tirianJson.frontend ?? {}));
 
     // hidden means the js doesn't mention its map
     let sourcemap = false;

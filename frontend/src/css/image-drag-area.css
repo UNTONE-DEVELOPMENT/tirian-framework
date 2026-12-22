@@ -1,0 +1,129 @@
+@layer tirian {
+    image-drag-area {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 400px;
+        background: var(--t-bg-2);
+        border-radius: var(--t-radius);
+        cursor: pointer;
+
+        .hidden {
+            display: none !important;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .center {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            text-align: center;
+            pointer-events: none;
+
+            i {
+                font-size: 60px;
+            }
+
+            .icons {
+                display: flex;
+                gap: 20px;
+            }
+
+            .texts h1 {
+                margin-top: 20px;
+                font-size: 28px;
+                font-weight: 600;
+            }
+
+            .texts h2 {
+                font-size: 18px;
+                font-weight: 600;
+            }
+
+            .texts h3 {
+                margin-top: 15px;
+                font-size: 16px;
+                font-weight: 300;
+                color: var(--t-fg-dim);
+            }
+        }
+
+        .hover-overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: color-mix(in srgb, var(--t-bg) 70%, transparent);
+            box-shadow: inset 0 0 60px color-mix(in srgb, var(--t-accent) 40%, transparent);
+            backdrop-filter: blur(8px);
+            border-radius: inherit;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        &.hover-overlay-active .hover-overlay {
+            opacity: 1;
+        }
+
+        .file-dragged {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            max-width: 100%;
+            padding: 10px;
+        }
+
+        .preview-container {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            max-width: 100%;
+
+            > * {
+                max-width: 100%;
+                max-height: 400px;
+                border-radius: var(--t-radius-small);
+            }
+        }
+
+        .file-info {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-width: 100%;
+            text-align: center;
+
+            .file-info-line {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                max-width: 100%;
+            }
+
+            strong {
+                max-width: 100%;
+                font-weight: 600;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            span {
+                font-size: 14px;
+                color: var(--t-fg-dim);
+            }
+        }
+    }
+}

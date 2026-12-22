@@ -12,6 +12,18 @@ export function setHistory(pushFn, replaceFn) {
     replace = replaceFn;
 }
 
+// back/forward fires popstate for other pages too when a site has its own router
+// that one can say if it's still the same page with setSamePage
+let samePage = () => true;
+
+export function setSamePage(check) {
+    samePage = check;
+}
+
+export function isSamePage(e) {
+    return samePage(e);
+}
+
 function Write(url, pushHistory) {
     if (pushHistory) {
         push(url);

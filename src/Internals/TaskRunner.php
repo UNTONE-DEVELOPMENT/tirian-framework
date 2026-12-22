@@ -16,6 +16,13 @@ class TaskRunner
     const OUTPUT_LIMIT = 65536;
     const KEEP_RUNS_DAYS = 30;
 
+    // tasks that run more often than this belong to cron:fast, cron only runs once a minute
+    const FAST_BELOW = 60;
+    // cron:fast writes every second, a deploy restarts it well within this
+    const FAST_SEEN_SECONDS = 20;
+    // one that keeps failing fails thousands of times a day
+    const KEEP_FAST_FAILURES = 500;
+
     static function Create($name)
     {
         if (!Tasks::Has($name)) {
@@ -63,18 +70,19 @@ class TaskRunner
         if ($frequency !== null) {
             $frequency = (int)$frequency;
         }
+        $fast = self::IsFast($frequency);
+        $date = date("Y-m-d H:i:s");
 
         Connection::execOperation(
             "REPLACE INTO System_Tasks (TaskName, Frequency, LastRan, Status) VALUES (?, ?, ?, 'running')",
             "sis",
-            [$name, $frequency, date("Y-m-d H:i:s")]
+            [$name, $frequency, $date]
         );
-        Connection::insert("System_Task_Runs", [
-            "TaskName" => $name,
-            "Started" => date("Y-m-d H:i:s"),
-            "Status" => "running",
-        ]);
-        $run = Connection::getLastInsertId();
+        // fast tasks only save the runs that fail
+        $run = null;
+        if (!$fast) {
+            $run = self::SaveRun($name, $date);
+        }
         $started = microtime(true);
 
         $output = "";
@@ -94,6 +102,12 @@ class TaskRunner
             $task->Log("Stack trace:\n" . $e->getTraceAsString());
             self::EndOutput($level);
             Errors::Report($e, "task", $name);
+            if ($fast) {
+                // cron:fast keeps its connection, a transaction left open would swallow everything after it
+                Connection::execSimpleOperation("ROLLBACK");
+                $run = self::SaveRun($name, $date);
+                self::DropOldFailures($name);
+            }
             self::Finish($name, $run, "failed", $started, $output);
             throw $e;
         }
@@ -101,6 +115,25 @@ class TaskRunner
         $task->Log("\033[32mFinished task " . $name . "\033[0m");
         self::EndOutput($level);
         self::Finish($name, $run, "success", $started, $output);
+    }
+
+    private static function SaveRun($name, $date)
+    {
+        Connection::insert("System_Task_Runs", [
+            "TaskName" => $name,
+            "Started" => $date,
+            "Status" => "running",
+        ]);
+        return Connection::getLastInsertId();
+    }
+
+    private static function DropOldFailures($name)
+    {
+        Connection::execOperation("DELETE FROM System_Task_Runs WHERE TaskName = ? AND ID <= (
+                SELECT ID FROM (
+                    SELECT ID FROM System_Task_Runs WHERE TaskName = ? ORDER BY ID DESC LIMIT 1 OFFSET " . self::KEEP_FAST_FAILURES . "
+                ) AS Oldest
+            )", "ss", [$name, $name]);
     }
 
     // the task can leave its own buffers open when it throws
@@ -114,8 +147,10 @@ class TaskRunner
     private static function Finish($name, $run, $status, $started, $output)
     {
         self::Status($name, $status);
-        Connection::execOperation("UPDATE System_Task_Runs SET Status = ?, Duration = ?, Output = ? WHERE ID = ?",
-            "sdsi", [$status, microtime(true) - $started, mb_scrub($output, "UTF-8"), $run]);
+        if ($run !== null) {
+            Connection::execOperation("UPDATE System_Task_Runs SET Status = ?, Duration = ?, Output = ? WHERE ID = ?",
+                "sdsi", [$status, microtime(true) - $started, mb_scrub($output, "UTF-8"), $run]);
+        }
         Connection::execOperation("DELETE FROM System_Task_Runs WHERE TaskName = ? AND Started < ?",
             "ss", [$name, date("Y-m-d H:i:s", time() - self::KEEP_RUNS_DAYS * 86400)]);
     }
@@ -147,20 +182,78 @@ class TaskRunner
         return $scheduled;
     }
 
+    static function IsFast($frequency)
+    {
+        return $frequency !== null && $frequency < self::FAST_BELOW;
+    }
+
+    // name => frequency for the ones cron:fast runs
+    static function FastTasks()
+    {
+        $fast = [];
+        foreach (self::Scheduled() as $name => $frequency) {
+            if (self::IsFast($frequency)) {
+                $fast[$name] = $frequency;
+            }
+        }
+        return $fast;
+    }
+
     // one cron tick: runs every scheduled task that is due, returns how many failed
+    // fast tasks are left to cron:fast
     static function Tick()
     {
         // the pid is there while it runs, a long task isn't the same as cron being dead
         file_put_contents(self::CronPath(), getmypid());
 
+        $tasks = [];
+        foreach (self::Scheduled() as $name => $frequency) {
+            if (!self::IsFast($frequency)) {
+                $tasks[$name] = $frequency;
+            }
+        }
+        $failed = self::RunDue($tasks, self::LastRan());
+
+        file_put_contents(self::CronPath(), "");
+        return $failed;
+    }
+
+    // one pass of cron:fast, throws when the database is gone
+    static function FastTick($tasks)
+    {
+        $file = self::FastPath();
+        // php remembers what it knows about files, and this process stays around
+        clearstatcache();
+
+        // the last fast task was removed, so nothing should miss it
+        if (count($tasks) == 0) {
+            if (file_exists($file)) {
+                unlink($file);
+            }
+            return 0;
+        }
+
+        $lastRan = self::LastRan();
+        // after the query, so it doesn't look alive while it can't reach the database
+        self::Folder();
+        file_put_contents($file, getmypid());
+        return self::RunDue($tasks, $lastRan);
+    }
+
+    private static function LastRan()
+    {
         $lastRan = [];
         $rows = Connection::execSimpleSelect("SELECT TaskName, LastRan FROM System_Tasks");
         foreach ($rows as $row) {
             $lastRan[$row["TaskName"]] = strtotime($row["LastRan"]);
         }
+        return $lastRan;
+    }
 
+    private static function RunDue($tasks, $lastRan)
+    {
         $failed = 0;
-        foreach (self::Scheduled() as $name => $frequency) {
+        foreach ($tasks as $name => $frequency) {
             if (isset($lastRan[$name]) && time() - $lastRan[$name] < $frequency) {
                 continue;
             }
@@ -179,8 +272,6 @@ class TaskRunner
 
             self::Unlock($lock);
         }
-
-        file_put_contents(self::CronPath(), "");
         return $failed;
     }
 
@@ -201,6 +292,42 @@ class TaskRunner
     private static function CronPath()
     {
         return self::Folder() . "/cron";
+    }
+
+    // when cron:fast was last seen and if that's too long ago, null when the site has no fast tasks
+    static function FastStatus()
+    {
+        $tasks = self::FastTasks();
+        if (count($tasks) == 0) {
+            return null;
+        }
+
+        $seen = self::LastFastTick();
+        $late = $seen === null || time() - $seen > self::FAST_SEEN_SECONDS;
+        return ["tasks" => array_keys($tasks), "seen" => $seen, "late" => $late];
+    }
+
+    private static function LastFastTick()
+    {
+        $file = self::FastPath();
+        if (!file_exists($file)) {
+            return null;
+        }
+        $pid = trim(file_get_contents($file));
+        if ($pid != "") {
+            // the pid stays in the file when it dies, something else can have it by now
+            $command = @file_get_contents("/proc/" . $pid . "/cmdline");
+            if ($command !== false && str_contains($command, "cron:fast")) {
+                return time();
+            }
+        }
+        return filemtime($file);
+    }
+
+    // doesn't create the folder, env:check can be run by a different user than cron
+    private static function FastPath()
+    {
+        return Utils::GetStoragePath() . "/tasks/cron-fast";
     }
 
     static function IsRunning($name)

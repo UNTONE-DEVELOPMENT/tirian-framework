@@ -27,6 +27,7 @@ class App
     {
         self::$current = $this;
         set_exception_handler([self::class, "Fail"]);
+        register_shutdown_function([Errors::class, "Shutdown"]);
 
         // set first so error pages get it too, also replaces php's own version header
         if (PHP_SAPI != "cli") {

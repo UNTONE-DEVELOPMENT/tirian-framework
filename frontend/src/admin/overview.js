@@ -23,20 +23,20 @@ function Card(title, value, note, bad, link = null) {
     return D2.Div(className, fill);
 }
 
-function CronCard(cron) {
+function CronCard(title, cron, late) {
     let value = "Running";
     if (cron === null) {
         value = "Never ran";
-    } else if (CronIsLate(cron)) {
+    } else if (late) {
         value = "Stopped";
     }
-    Card("Cron", value, () => {
+    Card(title, value, () => {
         if (cron !== null) {
             Time(cron, "admin__dim");
         } else {
             D2.Text("span", "Set it up with harmony cron:units", "admin__dim");
         }
-    }, CronIsLate(cron), "/tirian/admin/tasks");
+    }, late, "/tirian/admin/tasks");
 }
 
 function TasksCard(tasks) {
@@ -68,7 +68,10 @@ export function ShowOverview(el) {
     const refresh = KeepFresh("overview", (data) => {
         el.replaceChildren(
             D2.Div("admin__cards", () => {
-                CronCard(data.cron);
+                CronCard("Cron", data.cron, CronIsLate(data.cron));
+                if (data.fastCron !== null) {
+                    CronCard("Fast cron", data.fastCron.seen, data.fastCron.late);
+                }
                 TasksCard(data.tasks);
                 ServicesCard(data.services);
                 DiskCard(data.diskFree, data.diskTotal);

@@ -76,6 +76,12 @@
         box-shadow: var(--t-shadow);
     }
 
+    .basic-modal .icon {
+        font-size: 40px;
+        line-height: 1;
+        color: var(--col);
+    }
+
     .basic-modal .buttons {
         display: flex;
         justify-content: flex-end;

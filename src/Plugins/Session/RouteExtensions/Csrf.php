@@ -22,7 +22,7 @@ class Csrf extends RouteExtension
         $token = Session::CsrfToken();
         $sent = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? "";
         if ($token == "" || !hash_equals($token, $sent)) {
-            throw ViewStop::Message(403, "no_permission");
+            throw ViewStop::Message(403, "no_permission", [], "page_expired");
         }
     }
 }

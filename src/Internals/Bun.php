@@ -156,6 +156,7 @@ class Bun
             "TIRIAN_SITE" => Project::Name(),
             "TIRIAN_SERVICES" => json_encode(array_keys(Services::GetAll())),
             "TIRIAN_PLUGINS" => json_encode(self::PluginNames()),
+            "TIRIAN_FAST_TASKS" => json_encode(array_keys(TaskRunner::FastTasks())),
         ];
         return [$command, $env];
     }
@@ -169,7 +170,19 @@ class Bun
         return $names;
     }
 
+    // when a deploy last told everything to restart, 0 for never
+    static function LastRestart()
+    {
+        $file = Utils::GetStoragePath() . "/services.restart";
+        clearstatcache(true, $file);
+        if (!file_exists($file)) {
+            return 0;
+        }
+        return filemtime($file);
+    }
+
     // services pick this up within a few seconds and exit, systemd starts them again
+    // so does cron:fast, when it's for all of them
     // no name restarts all of them
     static function RestartServices($name = null)
     {

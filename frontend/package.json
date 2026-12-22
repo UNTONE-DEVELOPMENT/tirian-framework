@@ -20,6 +20,7 @@
         "./vite": "./src/vite/index.js",
         "./vite.config": "./vite.config.js",
         "./css/*": "./src/css/*",
+        "./icons/*": "./src/icons/*",
         "./package.json": "./package.json"
     },
     "sideEffects": [
@@ -27,11 +28,16 @@
         "./src/elements/*"
     ],
     "dependencies": {
+        "@floating-ui/dom": "^1.8.1",
+        "@xmldom/xmldom": "^0.9.12",
         "dompurify": "^3.4.2",
-        "lucide-static": "^1.94.0",
+        "pathkit-wasm": "^1.0.0",
+        "photoswipe": "^5.4.4",
         "simple-icons": "^16.41.0",
+        "svg2ttf": "^6.1.0",
         "tippy.js": "^6.3.7",
-        "vanilla-lazyload": "^18.0.0"
+        "vanilla-lazyload": "^18.0.0",
+        "wawoff2": "^2.0.1"
     },
     "peerDependencies": {
         "vite": ">=6"

@@ -16,6 +16,8 @@ export class Service {
     site = "";
     plugins = [];
     services = [];
+    // names of the tasks cron:fast has to run
+    fastTasks = [];
 
     #db = null;
     #s3 = new Map();

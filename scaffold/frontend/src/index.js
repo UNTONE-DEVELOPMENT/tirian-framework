@@ -1,7 +1,6 @@
 import "tirian/css/index.css";
+import "tirian/icons/lucide.css";
 import "./Css/Vars.css";
-import { InitBrandIcons, InitDebugPanel, InitTooltips } from "tirian/ui";
+import { StartTirian } from "tirian";
 
-InitDebugPanel();
-InitTooltips();
-InitBrandIcons();
+StartTirian();

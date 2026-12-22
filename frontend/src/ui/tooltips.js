@@ -1,3 +1,5 @@
+import { OnPageChange } from "./observer.js";
+
 // any element with tooltip="..." gets a tippy tooltip, including ones added later
 // tippy is only downloaded once a page actually has one
 let tippy = null;
@@ -33,6 +35,5 @@ async function Apply() {
 }
 
 export function InitTooltips() {
-    Apply();
-    new MutationObserver(Apply).observe(document.body, { childList: true, subtree: true });
+    OnPageChange(Apply);
 }

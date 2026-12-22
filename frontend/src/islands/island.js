@@ -45,11 +45,22 @@ function ShowError(el, key, e) {
     el.appendChild(pre);
 }
 
+// tag => its components, so MountIslands can add a second folder next to StartTirian's
+const defined = new Map();
+
 // adapter: { mount(el, Component, props) returns a handle, unmount(handle) }
 export function DefineIsland(tag, modules, adapter) {
-    const components = new Map();
+    let components = defined.get(tag);
+    if (components === undefined) {
+        components = new Map();
+        defined.set(tag, components);
+    }
     for (const key of Object.keys(modules)) {
-        components.set(IslandName(key), modules[key]);
+        components.set(IslandName(key), { module: modules[key], adapter });
+    }
+
+    if (customElements.get(tag) !== undefined) {
+        return customElements.get(tag);
     }
 
     const handles = new Map();
@@ -59,12 +70,18 @@ export function DefineIsland(tag, modules, adapter) {
             const key = this.getAttribute("island");
             const props = ReadProps(this);
 
+            // islands already on the page start during define, let the rest of index.js add its folders first
+            await Promise.resolve();
+
             let Component;
+            let islandAdapter;
             try {
-                let loaded = components.get(key);
-                if (typeof loaded === "undefined") {
+                const found = components.get(key);
+                if (typeof found === "undefined") {
                     throw new Error("no island found for " + key);
                 }
+                islandAdapter = found.adapter;
+                let loaded = found.module;
                 // lazy globs give functions, eager globs give the module itself
                 if (typeof loaded === "function") {
                     loaded = await loaded();
@@ -79,20 +96,20 @@ export function DefineIsland(tag, modules, adapter) {
                 return;
             }
 
-            handles.set(this, adapter.mount(this, Component, props));
+            const handle = islandAdapter.mount(this, Component, props);
+            handles.set(this, { handle, adapter: islandAdapter });
         }
 
         disconnectedCallback() {
             if (!handles.has(this)) {
                 return;
             }
-            adapter.unmount(handles.get(this));
+            const mounted = handles.get(this);
+            mounted.adapter.unmount(mounted.handle);
             handles.delete(this);
         }
     }
 
-    if (customElements.get(tag) === undefined) {
-        customElements.define(tag, Island);
-    }
+    customElements.define(tag, Island);
     return Island;
 }

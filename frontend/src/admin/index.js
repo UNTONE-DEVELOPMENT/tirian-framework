@@ -1,6 +1,6 @@
 import "../css/index.css";
+import { StartBase } from "../start-base.js";
 import "../css/admin.css";
-import { InitDebugPanel, InitTooltips } from "../ui/index.js";
 import { ShowErrors } from "./errors.js";
 import { ShowOverview } from "./overview.js";
 import { ShowServices } from "./services.js";
@@ -13,8 +13,7 @@ const pages = {
     errors: ShowErrors,
 };
 
-InitDebugPanel();
-InitTooltips();
+StartBase();
 
 // pages the site adds have no admin-page element, they bring their own script
 const el = document.querySelector("[admin-page]");

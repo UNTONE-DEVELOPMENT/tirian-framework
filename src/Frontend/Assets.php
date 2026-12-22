@@ -33,12 +33,14 @@ class Assets
     }
 
     // view names become file names in src/JS/Views: "Foo.Bar" is Foo.Bar.js, "Item.{id}" is Item.id.js
+    // "Wiki.{path*}" is Wiki.path.js, "Old[.]html" is Old.html.js
     static function ViewFile($name)
     {
         if ($name == "") {
             return null;
         }
-        $name = str_replace(["{", "}"], "", $name);
+        $name = str_replace("[.]", ".", $name);
+        $name = str_replace(["{", "*}", "}"], "", $name);
         return "src/JS/Views/" . $name . ".js";
     }
 

@@ -2,7 +2,6 @@
 
 namespace Tirian;
 
-use Bramus\Router\Router;
 use ErrorException;
 use ReflectionClass;
 use ReflectionMethod;
@@ -14,6 +13,7 @@ use Tirian\Debug\Timings;
 use Tirian\Frontend\Content;
 use Tirian\Frontend\View;
 use Tirian\Internals\RouteBlock;
+use Tirian\Internals\Router;
 use Tirian\Registries\Api as ApiRegistry;
 use Tirian\Registries\DataControllers;
 use Tirian\Registries\Views;
@@ -47,7 +47,17 @@ class Routing
     // plugins call this in Register(), the callable echoes the response
     static function AddRoute($method, $path, $callable, $label = "plugin")
     {
+        self::CheckPath($path, $label);
         self::$added[] = [strtoupper($method), $path, $callable, $label];
+    }
+
+    // paths written in code aren't regexes, a (.*) would never match
+    private static function CheckPath($path, $where)
+    {
+        $fixed = preg_replace('/\{\w+\*?\}/', '', $path);
+        if (strpbrk($fixed, "()[]*") !== false) {
+            throw new RuntimeException("Route $path ($where) looks like a regex, use {name} for one part of the url or {name*} for the rest of it");
+        }
     }
 
     // every route the app has: method, path, type, target and a handler
@@ -124,6 +134,7 @@ class Routing
                 $attr = $attrs[0]->newInstance();
                 $path = "/api" . $basePath . "/" . ltrim($attr->path, "/");
                 $path = rtrim($path, "/");
+                self::CheckPath($path, $class . "::" . $method->getName());
 
                 $routes[] = [
                     "method" => strtoupper($attr->method),
@@ -159,15 +170,65 @@ class Routing
             ];
         }
 
-        // static routes first, so /user/new wins over /user/{id}
-        usort($routes, function ($a, $b) {
-            $params = substr_count($a["path"], "{") <=> substr_count($b["path"], "{");
-            if ($params != 0) {
-                return $params;
+        foreach ($routes as $route) {
+            $catchAll = strpos($route["path"], "*}");
+            if ($catchAll !== false && $catchAll != strlen($route["path"]) - 2) {
+                throw new RuntimeException("Route " . $route["path"] . " (" . $route["target"] . ") has something after its {name*}, that has to be the last part");
             }
-            return strcmp($a["path"], $b["path"]);
+        }
+
+        usort($routes, function ($a, $b) {
+            return self::ComparePaths($a["path"], $b["path"]);
         });
         return $routes;
+    }
+
+    // static routes first, so /user/new wins over /user/{id}. catch-alls like /wiki/{path*} go last
+    private static function ComparePaths($a, $b)
+    {
+        $catchAll = str_ends_with($a, "*}") <=> str_ends_with($b, "*}");
+        if ($catchAll != 0) {
+            return $catchAll;
+        }
+
+        // between two catch-alls the one with more fixed text wins
+        if (str_ends_with($a, "*}")) {
+            $fixed = self::FixedLength($b) <=> self::FixedLength($a);
+            if ($fixed != 0) {
+                return $fixed;
+            }
+        }
+
+        $params = substr_count($a, "{") <=> substr_count($b, "{");
+        if ($params != 0) {
+            return $params;
+        }
+        return strcmp($a, $b);
+    }
+
+    // how much of a path isn't parameters
+    private static function FixedLength($path)
+    {
+        return strlen(preg_replace('/\{\w+\*?\}/', '', $path));
+    }
+
+    // {id} is one part of the url, {path*} is the rest of it, anything else is matched as written
+    private static function PatternFor($path)
+    {
+        $pattern = "";
+        foreach (preg_split('/(\{\w+\*?\})/', $path, -1, PREG_SPLIT_DELIM_CAPTURE) as $piece) {
+            if (!preg_match('/^\{\w+\*?\}$/', $piece)) {
+                $pattern .= preg_quote($piece, "#");
+                continue;
+            }
+            if (str_ends_with($piece, "*}")) {
+                $pattern .= "(.+)";
+                continue;
+            }
+            // on its own bramus lets a {id} run on past slashes
+            $pattern .= "([^/]+)";
+        }
+        return $pattern;
     }
 
     static function Run()
@@ -184,10 +245,9 @@ class Routing
             $path = $route["path"];
 
             // bramus passes {id} values in order, Routing::$arguments has them by name
-            preg_match_all('/\{(\w+)\}/', $path, $found);
+            preg_match_all('/\{(\w+)\*?\}/', $path, $found);
             $names = $found[1];
-            // on its own bramus lets a {id} run on past slashes
-            $pattern = preg_replace('/\{\w+\}/', '([^/]+)', $path);
+            $pattern = self::PatternFor($path);
 
             if ($method == "OPTIONS") {
                 $router->match("OPTIONS", $pattern, function () use ($route) {
@@ -295,7 +355,7 @@ class Routing
             echo $stop->Send();
         } catch (Throwable $e) {
             self::CleanBuffers($level);
-            echo Response::BackendError($e)->ReturnJson();
+            echo self::Crash($e);
         }
 
         self::RestoreErrors();
@@ -330,14 +390,14 @@ class Routing
             echo $stop->Send();
         } catch (Throwable $e) {
             self::CleanBuffers($level);
-            echo Response::BackendError($e)->ReturnJson();
+            echo self::Crash($e);
         }
 
         self::RestoreErrors();
         $timing->Finish();
     }
 
-    // php warnings in api code become exceptions so they end up as -1 responses
+    // php warnings in api code become exceptions so they end up as system_error responses
     private static function CatchErrors()
     {
         set_error_handler(function ($errno, $errstr, $errfile, $errline) {
@@ -351,6 +411,15 @@ class Routing
     private static function RestoreErrors()
     {
         restore_error_handler();
+    }
+
+    private static function Crash($e)
+    {
+        if (!headers_sent() && Response::HasAlerts()) {
+            http_response_code(500);
+            header("Cache-Control: no-store");
+        }
+        return Response::BackendError($e)->ReturnJson();
     }
 
     private static function CleanBuffers($level)

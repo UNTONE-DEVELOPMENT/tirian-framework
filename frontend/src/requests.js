@@ -20,15 +20,24 @@ const globalHooks = {
     cacheKey: [],
 };
 
-const messageHandlers = new Map();
+const alertHandlers = new Map();
 
 export class Requests {
     // default texts, replace any of these to change them
     static strings = {
-        no_permission: "Your account is not currently allowed to do this action.",
+        // one for each alert, used when the response has no message of its own
+        system_error: "Unknown backend error, please contact support",
+        restricted: "Your account is not currently allowed to do this action.",
+        logged_out: "You need to be logged in to do this.",
+        page_expired: "This page has expired, reload it and try again.",
         rate_limited: "Slow down! You are being rate limited.",
-        backend_error: "Unknown backend error, please contact support",
+        maintenance: "The site is down for maintenance, try again in a bit.",
+        message: "Something went wrong",
+
+        file_too_big: "That file is too big",
         more_info: "More Info",
+        log_in: "Log in",
+        reload: "Reload",
         close: "close",
     };
 
@@ -48,14 +57,14 @@ export class Requests {
         };
     }
 
-    // runs when an envelope comes back with this message, replaces the default toast
-    static OnMessage(message, fn) {
-        if (messageHandlers.has(message) === false) {
-            messageHandlers.set(message, []);
+    // runs when a response comes back with this alert, replaces what's built in for it
+    static OnAlert(alert, fn) {
+        if (alertHandlers.has(alert) === false) {
+            alertHandlers.set(alert, []);
         }
-        messageHandlers.get(message).push(fn);
+        alertHandlers.get(alert).push(fn);
         return () => {
-            const list = messageHandlers.get(message);
+            const list = alertHandlers.get(alert);
             const index = list.indexOf(fn);
             if (index > -1) {
                 list.splice(index, 1);
@@ -145,54 +154,92 @@ function getCsrfToken() {
     return meta.getAttribute("content");
 }
 
-/**
- * handles the standardised { success, message, content } envelope
- * throws or toasts for known error states, returns data otherwise
- */
-function handleEnvelope(data) {
-    if (typeof data?.success === "undefined") return data;
+// ─── alerts ───────────────────────────────────────────────────────────────────
 
-    let handled = false;
-    if (typeof data.message === "string" && messageHandlers.has(data.message)) {
-        for (const fn of messageHandlers.get(data.message)) {
-            fn(data);
-            handled = true;
-        }
+// messages php sends that aren't text to show. without an alert next to them they count as one
+const MESSAGE_ALERTS = {
+    backend_error: "system_error",
+    no_permission: "restricted",
+    rate_limited: "rate_limited",
+    maintenance: "maintenance",
+};
+
+// null when the page handles the response itself
+function alertOf(data) {
+    if (typeof data?.success === "undefined") {
+        return null;
     }
-
-    if (data.message === "no_permission") {
-        if (!handled) {
-            PushToast({ theme: "error", content: Requests.strings.no_permission });
-        }
-        throw new RequestError("no_permission", { shown: true });
+    if (typeof data.alert === "string" && data.alert !== "") {
+        return data.alert;
     }
-
-    if (data.message === "rate_limited") {
-        if (!handled) {
-            PushToast({ theme: "error", content: Requests.strings.rate_limited });
-        }
-        throw new RequestError("rate_limited", { shown: true });
+    if (Object.hasOwn(MESSAGE_ALERTS, data.message)) {
+        return MESSAGE_ALERTS[data.message];
     }
-
+    // the numbers from before alerts
     if (data.success === -1) {
+        return "system_error";
+    }
+    if (data.success === -2) {
+        return "message";
+    }
+    return null;
+}
+
+function alertText(alert, data) {
+    const message = data.message;
+    // -1 never had text for the visitor in it
+    if (data.success === -1) {
+        return Requests.strings.system_error;
+    }
+    if (typeof message === "string" && message !== "" && Object.hasOwn(MESSAGE_ALERTS, message) === false) {
+        return message;
+    }
+    return Requests.strings[alert] ?? Requests.strings.message;
+}
+
+function alertButtons(alert, data) {
+    if (alert === "system_error") {
+        return { [Requests.strings.more_info]: () => showBackendError(data.content) };
+    }
+    if (alert === "logged_out") {
+        const here = window.location.pathname + window.location.search;
+        return {
+            [Requests.strings.log_in]: () => {
+                window.location.href = "/login?next=" + encodeURIComponent(here);
+            },
+        };
+    }
+    if (alert === "page_expired") {
+        return { [Requests.strings.reload]: () => window.location.reload() };
+    }
+    return {};
+}
+
+/**
+ * tells the visitor, or runs the site's own handlers.
+ * throws for everything but "message", callers can still look at that one
+ */
+function handleAlert(alert, data, status) {
+    const handlers = alertHandlers.get(alert) ?? [];
+    for (const fn of [...handlers]) {
+        fn(data);
+    }
+    if (handlers.length === 0) {
         PushToast({
             theme: "error",
-            content: Requests.strings.backend_error,
-            buttons: {
-                [Requests.strings.more_info]: () => showBackendError(data.content),
-            },
+            content: alertText(alert, data),
+            buttons: alertButtons(alert, data),
         });
-        throw new RequestError("backend_error", { body: data.content, shown: true });
     }
 
-    if (data.success === -2) {
-        if (!handled) {
-            PushToast({ theme: "error", content: data.message });
-        }
-        // not thrown, callers can still inspect data.success if needed
+    if (alert === "message") {
+        return;
     }
-
-    return data;
+    let body = data;
+    if (alert === "system_error") {
+        body = data.content;
+    }
+    throw new RequestError(alert, { status, body, shown: true });
 }
 
 function showBackendError(content) {
@@ -202,7 +249,7 @@ function showBackendError(content) {
     D2._currentParent = outer;
     for (const field of ["errno", "errstr", "errfile", "errline"]) {
         D2.Text("h1", field);
-        D2.Text("pre", String(content[field] ?? "").replace("\\n", "\n"));
+        D2.Text("pre", String(content?.[field] ?? "").replace("\\n", "\n"));
     }
     const close = D2.Button(Requests.strings.close);
     D2._currentParent = null;
@@ -215,8 +262,36 @@ const HTTP_ERROR_LABELS = {
     401: "Unauthorized",
     403: "Forbidden",
     404: "Not Found",
+    413: "Content Too Large",
     503: "Service Unavailable",
 };
+
+// throws or toasts for alerts and http errors, returns the data otherwise
+function handleResponse(resp, isJson) {
+    const alert = alertOf(resp.data);
+    if (alert !== null) {
+        handleAlert(alert, resp.data, resp.status);
+        return resp.data;
+    }
+
+    // nginx's own error pages, or php dying before it could answer
+    if (resp.status >= 500 && isJson === false) {
+        const content = { errno: resp.status, errstr: "The server answered without any json" };
+        handleAlert("system_error", { success: false, alert: "system_error", message: "", content }, resp.status);
+    }
+
+    if (resp.status === 413) {
+        PushToast({ theme: "error", content: Requests.strings.file_too_big });
+        throw new RequestError(HTTP_ERROR_LABELS[413], { status: resp.status, body: resp.data, shown: true });
+    }
+
+    if (resp.status >= 400) {
+        const label = HTTP_ERROR_LABELS[resp.status] ?? "HTTP error " + resp.status;
+        throw new RequestError(label, { status: resp.status, body: resp.data });
+    }
+
+    return resp.data;
+}
 
 // ─── response unpacker ────────────────────────────────────────────────────────
 
@@ -349,11 +424,13 @@ async function doRequest(method, url, body = null, options = {}) {
             const text = await response.text();
 
             let data;
+            let isJson = true;
             try {
                 data = JSON.parse(text);
                 if (data && data.content) data.content = unpack(data.content);
             } catch {
                 data = text; // non-json response
+                isJson = false;
             }
 
             const resp = { status: response.status, text, data, req };
@@ -378,15 +455,7 @@ async function doRequest(method, url, body = null, options = {}) {
                 continue;
             }
 
-            if (HTTP_ERROR_LABELS[resp.status]) {
-                throw new RequestError(HTTP_ERROR_LABELS[resp.status], { status: resp.status, body: data });
-            }
-
-            if (typeof data === "string") {
-                return data;
-            }
-
-            return handleEnvelope(data);
+            return handleResponse(resp, isJson);
         }
     } finally {
         hideLoader();
@@ -500,7 +569,7 @@ export async function DoRequestCache(method, url, data = null, ttl = DEFAULT_CAC
     if (inFlight.has(key)) return inFlight.get(key);
 
     const promise = doRequest(method, url, data, options).then(async (response) => {
-        if (response?.success !== -2) {
+        if (response?.success === true) {
             await putInDB(db, key, { timestamp: now, response });
         }
         inFlight.delete(key);

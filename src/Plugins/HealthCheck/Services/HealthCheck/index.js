@@ -7,6 +7,8 @@ const GRACE_MS = 30000;
 const SEEN_SECONDS = 20;
 // cron is meant to run every minute
 const CRON_SECONDS = 180;
+// cron:fast writes every second
+const FAST_CRON_SECONDS = 20;
 const HOMEPAGE_EVERY_MS = 60000;
 
 // systemd brings a crashing service back so fast that it always looks alive
@@ -50,7 +52,7 @@ export default class HealthCheck extends Service {
     #discord = null;
     // name => { since, told, problem }, kept in a file so a restart doesn't repeat alerts
     #down = {};
-    // service => { last, times }
+    // service or fast cron => { last, times }
     #starts = {};
     #homepage = { problem: null, checkedAt: 0 };
 
@@ -72,6 +74,7 @@ export default class HealthCheck extends Service {
             }
         }
         problems["Cron"] = await this.CronProblem();
+        problems["Fast cron"] = await this.FastCronProblem();
         problems["Database"] = await this.DatabaseProblem();
         problems["Homepage"] = await this.HomepageProblem();
 
@@ -135,20 +138,25 @@ export default class HealthCheck extends Service {
             return "The service stopped without saying anything.";
         }
 
-        if (this.#starts[name] === undefined) {
-            this.#starts[name] = { last: status.started, times: [] };
-        }
-        const starts = this.#starts[name];
-        if (starts.last !== status.started) {
-            starts.last = status.started;
-            starts.times.push(Date.now());
-        }
-        starts.times = starts.times.filter((time) => Date.now() - time < RESTARTS_MS);
-        if (starts.times.length >= RESTARTS) {
+        if (this.KeepsRestarting(name, status.started)) {
             return "The service keeps crashing and starting again.";
         }
 
         return status.problem ?? null;
+    }
+
+    // start is anything that's different every time it starts
+    KeepsRestarting(name, start) {
+        if (this.#starts[name] === undefined) {
+            this.#starts[name] = { last: start, times: [] };
+        }
+        const starts = this.#starts[name];
+        if (starts.last !== start) {
+            starts.last = start;
+            starts.times.push(Date.now());
+        }
+        starts.times = starts.times.filter((time) => Date.now() - time < RESTARTS_MS);
+        return starts.times.length >= RESTARTS;
     }
 
     async CronProblem() {
@@ -170,6 +178,40 @@ export default class HealthCheck extends Service {
         const age = Date.now() - info.mtimeMs;
         if (age > CRON_SECONDS * 1000) {
             return "Cron stopped running, no scheduled task will start.";
+        }
+        return null;
+    }
+
+    async FastCronProblem() {
+        const file = this.StoragePath("tasks/cron-fast");
+        let info = null;
+        let pid = "";
+        try {
+            info = await stat(file);
+            pid = (await readFile(file, "utf8")).trim();
+        } catch {
+            // nothing runs it in dev
+            if (this.fastTasks.length === 0 || this.config.DEV) {
+                return null;
+            }
+            return "Fast cron was never set up, so these tasks never run: " + this.fastTasks.join(", ") + ". harmony cron:units prints the service to add.";
+        }
+
+        if (pid !== "") {
+            if (this.KeepsRestarting("Fast cron", pid)) {
+                return "Fast cron keeps crashing and starting again.";
+            }
+            // the pid stays in the file when it dies, something else can have it by now
+            try {
+                const command = await readFile("/proc/" + pid + "/cmdline", "utf8");
+                if (command.includes("cron:fast")) {
+                    return null;
+                }
+            } catch {
+            }
+        }
+        if (Date.now() - info.mtimeMs > FAST_CRON_SECONDS * 1000) {
+            return "Fast cron stopped running, tasks that run more than once a minute won't start.";
         }
         return null;
     }

@@ -231,8 +231,9 @@ class Deployer
 
         self::Migrate();
 
+        // always, cron:fast waits for this too
+        Bun::RestartServices();
         if (count(Services::GetAll()) > 0) {
-            Bun::RestartServices();
             self::Log("Services told to restart");
         }
 

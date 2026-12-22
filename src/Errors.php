@@ -4,10 +4,11 @@ namespace Tirian;
 
 use ErrorException;
 use Throwable;
+use Tirian\API\Response;
 use WeakMap;
 
 // everything that broke a page, an api call or a task is reported here
-// does nothing until something listens, which is what the ErrorCollector plugin does
+// reporting does nothing until something listens, which is what the ErrorCollector plugin does
 class Errors
 {
     const FATAL = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR];
@@ -20,7 +21,6 @@ class Errors
     {
         self::$listener = $callable;
         self::$seen = new WeakMap();
-        register_shutdown_function([self::class, "Shutdown"]);
     }
 
     // never throws, the error being reported matters more
@@ -51,6 +51,25 @@ class Errors
         }
         // there may be nothing left to report with
         ini_set("memory_limit", "-1");
-        self::Report(new ErrorException($error["message"], 0, $error["type"], $error["file"], $error["line"]));
+        $e = new ErrorException($error["message"], 0, $error["type"], $error["file"], $error["line"]);
+        self::Report($e);
+
+        if (PHP_SAPI != "cli" && Routing::IsApi() && Response::HasAlerts()) {
+            self::Answer($e);
+        }
+    }
+
+    // php only leaves an empty or half finished answer behind
+    private static function Answer($e)
+    {
+        if (headers_sent()) {
+            return;
+        }
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        http_response_code(500);
+        header("Cache-Control: no-store");
+        echo Response::BackendError($e)->ReturnJson();
     }
 }

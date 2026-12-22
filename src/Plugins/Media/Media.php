@@ -286,6 +286,30 @@ class Media extends Plugin
         return null;
     }
 
+    // what Lightbox.open() takes in js: the original, with the smallest size as the thumbnail
+    static function LightboxItem($media, $alt = "", $caption = "")
+    {
+        if ($media === null) {
+            return null;
+        }
+
+        $original = self::Original($media);
+        $thumb = $original;
+        $sizes = self::Pickable($media);
+        if (count($sizes) > 0) {
+            $thumb = $sizes[0]["URL"];
+        }
+
+        return [
+            "src" => $original,
+            "thumb" => $thumb,
+            "alt" => $alt,
+            "caption" => $caption,
+            "width" => $media["Width"],
+            "height" => $media["Height"],
+        ];
+    }
+
     private static function Pickable($media)
     {
         if ($media === null) {

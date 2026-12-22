@@ -3,8 +3,8 @@ import { Overlay } from "../ui/overlay.js";
 import { PushToast } from "../ui/toasts.js";
 import { AdminRequest, CronIsLate, Duration, Frequency, KeepFresh, Status, Time } from "./shared.js";
 
-async function ShowRuns(name) {
-    const response = await AdminRequest("task_runs", { task: name });
+async function ShowRuns(task) {
+    const response = await AdminRequest("task_runs", { task: task.name });
     const runs = response.content;
 
     const output = D2.Text("pre", "", "admin__output");
@@ -38,8 +38,10 @@ async function ShowRuns(name) {
     });
 
     const panel = D2.Div("admin__panel admin__history", () => {
-        D2.Text("h2", name);
-        if (runs.length === 0) {
+        D2.Text("h2", task.name);
+        if (task.fast) {
+            D2.Text("p", "It runs so often that only failed runs are saved", "admin__dim");
+        } else if (runs.length === 0) {
             D2.Text("p", "No runs from the last 30 days", "admin__dim");
         }
     });
@@ -69,6 +71,11 @@ export function ShowTasks(el) {
                 D2.Text("p", "Cron isn't running, so scheduled tasks won't start by themselves. harmony cron:units prints what to set up.");
             }));
         }
+        if (data.fastCron !== null && data.fastCron.late) {
+            content.push(D2.Div("admin__panel admin__warning", () => {
+                D2.Text("p", "Fast cron isn't running, so these won't start by themselves: " + data.fastCron.tasks.join(", ") + ". harmony cron:units prints the service to set up.");
+            }));
+        }
         if (data.tasks.length === 0) {
             content.push(D2.Div("admin__panel", () => {
                 D2.Text("p", "This site has no tasks yet, they go in site/Tasks.", "admin__dim");
@@ -90,7 +97,7 @@ export function ShowTasks(el) {
                         D2.Text("span", Duration(task.duration), "admin__dim");
                     });
                     D2.Div("admin__row-buttons", () => {
-                        D2.Button("History", "", () => ShowRuns(task.name));
+                        D2.Button("History", "", () => ShowRuns(task));
                         const run = D2.Button("Run now", "admin__primary", () => RunTask(task.name, run));
                         run.disabled = task.status === "running";
                     });

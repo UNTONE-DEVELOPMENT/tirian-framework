@@ -6,6 +6,11 @@
         z-index: 60000;
         font-size: 12px;
         padding: 4px 10px;
+
+        &.tirian-debug__toggle--warning {
+            background: #fc0;
+            color: #000;
+        }
     }
 
     .tirian-debug {
@@ -31,6 +36,22 @@
 
     .tirian-debug h3 {
         margin-bottom: 10px;
+    }
+
+    .tirian-debug__warnings {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 14px;
+
+        .tirian-debug__warning {
+            margin: 0;
+            padding: 6px 10px;
+            background: #fc0;
+            color: #000;
+            border-radius: var(--t-radius-small);
+            overflow-wrap: anywhere;
+        }
     }
 
     .tirian-debug__row {

@@ -8,6 +8,7 @@ use Tirian\Config\FrameworkConfig;
 use Tirian\Config\FrameworkConfigProvider;
 use Tirian\Config\Project;
 use Tirian\Harmony\HarmonyCommand;
+use Tirian\Internals\TaskRunner;
 use Tirian\Plugin;
 
 class EnvCheck extends HarmonyCommand
@@ -93,6 +94,12 @@ class EnvCheck extends HarmonyCommand
             if (!in_array($name, $enabled)) {
                 echo "\nWarning: plugin '$name' is configured in tirian.json but never enabled\n";
             }
+        }
+
+        $fast = TaskRunner::FastStatus();
+        if ($fast !== null && $fast["late"]) {
+            $names = implode(", ", $fast["tasks"]);
+            echo "\nWarning: cron:fast isn't running, so these tasks never run: $names. harmony cron:units prints the service to set up\n";
         }
 
         if (!$problems) {

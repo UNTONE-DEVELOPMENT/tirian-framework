@@ -1,20 +1,22 @@
 import { D2 } from "../d2.js";
 
-// reads the timings json php puts in <script type="application/json" id="tirian-timings">
+// reads the timings and warnings json php puts in <script type="application/json" id="tirian-timings">
 export function InitDebugPanel() {
     const source = document.getElementById("tirian-timings");
     if (source === null) {
         return null;
     }
 
-    let timings = [];
+    let data = null;
     try {
-        timings = JSON.parse(source.textContent);
+        data = JSON.parse(source.textContent);
     } catch (e) {
         console.error("tirian timings are not valid json", e);
         return null;
     }
-    if (Array.isArray(timings) === false || timings.length === 0) {
+    const timings = data.timings;
+    const warnings = data.warnings;
+    if (timings.length === 0 && warnings.length === 0) {
         return null;
     }
 
@@ -33,12 +35,32 @@ export function InitDebugPanel() {
     const panel = D2.Div("tirian-debug");
     panel.hidden = true;
 
-    const toggle = D2.Button("timings " + Math.round(total * 1000) + "ms", "tirian-debug__toggle");
+    let label = "timings " + Math.round(total * 1000) + "ms";
+    if (warnings.length === 1) {
+        label += ", 1 warning";
+    }
+    if (warnings.length > 1) {
+        label += ", " + warnings.length + " warnings";
+    }
+
+    const toggle = D2.Button(label, "tirian-debug__toggle");
+    if (warnings.length > 0) {
+        toggle.classList.add("tirian-debug__toggle--warning");
+    }
     toggle.addEventListener("click", () => {
         panel.hidden = !panel.hidden;
     });
 
     D2._appendChildren(panel, () => {
+        if (warnings.length > 0) {
+            D2.Text("h3", "Warnings");
+            D2.Div("tirian-debug__warnings", () => {
+                for (const warning of warnings) {
+                    D2.Text("p", warning, "tirian-debug__warning");
+                }
+            });
+        }
+
         D2.Text("h3", "Server timings, " + (total * 1000).toFixed(1) + "ms total");
         D2.Div("tirian-debug__list", () => {
             for (const timing of timings) {

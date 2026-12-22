@@ -26,6 +26,7 @@ class TirianAdmin extends DataController
         return [
             "maintenance" => Maintenance::IsOn(),
             "cron" => TaskRunner::LastTick(),
+            "fastCron" => TaskRunner::FastStatus(),
             "tasks" => $this->TaskRows(),
             "services" => ServiceStatus::All(),
             "php" => PHP_VERSION,
@@ -51,6 +52,7 @@ class TirianAdmin extends DataController
     {
         return [
             "cron" => TaskRunner::LastTick(),
+            "fastCron" => TaskRunner::FastStatus(),
             "tasks" => $this->TaskRows(),
         ];
     }
@@ -142,16 +144,22 @@ class TirianAdmin extends DataController
         $scheduled = TaskRunner::Scheduled();
         $tasks = [];
         foreach (TaskRunner::Available() as $name => $class) {
+            $frequency = $scheduled[$name] ?? null;
+            $fast = TaskRunner::IsFast($frequency);
             $task = [
                 "name" => $name,
-                "frequency" => $scheduled[$name] ?? null,
+                "frequency" => $frequency,
+                "fast" => $fast,
                 "lastRan" => null,
                 "duration" => null,
                 "status" => "never",
             ];
             if (isset($saved[$name])) {
                 $task["lastRan"] = strtotime($saved[$name]["LastRan"]);
-                $task["duration"] = $this->Seconds($saved[$name]["Duration"]);
+                // only failures are saved for fast ones, so that's not how long the last run took
+                if (!$fast) {
+                    $task["duration"] = $this->Seconds($saved[$name]["Duration"]);
+                }
                 $task["status"] = $this->RealStatus($saved[$name]["Status"], TaskRunner::IsRunning($name));
             }
             $tasks[] = $task;
