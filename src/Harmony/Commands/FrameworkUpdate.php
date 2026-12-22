@@ -4,6 +4,7 @@ namespace Tirian\Harmony\Commands;
 
 use RuntimeException;
 use Tirian\Harmony\HarmonyCommand;
+use Tirian\Internals\Bun;
 use Tirian\Internals\LocalFramework;
 use Tirian\Internals\Scaffold;
 use Tirian\Internals\Shell;
@@ -22,6 +23,7 @@ class FrameworkUpdate extends HarmonyCommand
         if (!Shell::Exists("composer")) {
             throw new RuntimeException("composer isn't installed");
         }
+        Bun::Check();
         class_exists(Scaffold::class);
 
         $newest = LocalFramework::NewestTag();
@@ -45,6 +47,15 @@ class FrameworkUpdate extends HarmonyCommand
             echo "  " . $line . "\n";
         });
 
+        // before the link goes back, so bun.lock matches the release and not the checkout
+        $installCode = 0;
+        if ($code == 0) {
+            echo "harmony install\n";
+            $installCode = Shell::Run(escapeshellarg(Shell::PhpBinary()) . " harmony install", $root, function ($line) {
+                echo "  " . $line . "\n";
+            });
+        }
+
         if ($target !== null) {
             if (is_dir($path)) {
                 LocalFramework::Link($root, $target);
@@ -58,7 +69,10 @@ class FrameworkUpdate extends HarmonyCommand
         if ($code != 0) {
             throw new RuntimeException("composer require failed (exit code $code)");
         }
-        echo "Updated to $newest, commit composer.json and composer.lock\n";
+        if ($installCode != 0) {
+            throw new RuntimeException("harmony install failed (exit code $installCode), bun.lock doesn't match $newest yet. Fix the problem and run framework:update again");
+        }
+        echo "Updated to $newest, commit composer.json, composer.lock, package.json and bun.lock\n";
         return 0;
     }
 }
