@@ -8,6 +8,6 @@ class DataControllers extends FileRegistry
 {
     protected static function DefaultRoots()
     {
-        return [[Utils::GetRoutesPath() . "/DataControllers", "Site\\Routes\\DataControllers"]];
+        return [[Utils::GetSitePath() . "/DataControllers", "Site\\DataControllers"]];
     }
 }

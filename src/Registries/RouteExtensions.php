@@ -13,7 +13,7 @@ class RouteExtensions extends FileRegistry
 
     protected static function DefaultRoots()
     {
-        return [[Utils::GetRoutesPath() . "/Extensions", "Site\\Routes\\Extensions"]];
+        return [[Utils::GetSitePath() . "/RouteExtensions", "Site\\RouteExtensions"]];
     }
 
     // extensions are keyed by their static $key
