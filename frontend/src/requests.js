@@ -80,11 +80,13 @@ function hooksFor(name, options) {
 // ─── error types ──────────────────────────────────────────────────────────────
 
 export class RequestError extends Error {
-    constructor(message, { status, body } = {}) {
+    constructor(message, { status, body, shown } = {}) {
         super(message);
         this.name = "RequestError";
         this.status = status ?? null;
         this.body = body ?? null;
+        // the visitor has already been told, no need for another toast
+        this.shown = shown ?? false;
     }
 }
 
@@ -162,14 +164,14 @@ function handleEnvelope(data) {
         if (!handled) {
             PushToast({ theme: "error", content: Requests.strings.no_permission });
         }
-        throw new RequestError("no_permission");
+        throw new RequestError("no_permission", { shown: true });
     }
 
     if (data.message === "rate_limited") {
         if (!handled) {
             PushToast({ theme: "error", content: Requests.strings.rate_limited });
         }
-        throw new RequestError("rate_limited");
+        throw new RequestError("rate_limited", { shown: true });
     }
 
     if (data.success === -1) {
@@ -180,7 +182,7 @@ function handleEnvelope(data) {
                 [Requests.strings.more_info]: () => showBackendError(data.content),
             },
         });
-        throw new RequestError("backend_error", { body: data.content });
+        throw new RequestError("backend_error", { body: data.content, shown: true });
     }
 
     if (data.success === -2) {

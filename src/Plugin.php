@@ -80,6 +80,11 @@ class Plugin
     {
     }
 
+    // runs on every harmony cron, so about once a minute, before any task
+    function OnCron()
+    {
+    }
+
     protected function Add($registry, $key, $value)
     {
         $registry::Add($key, $value);

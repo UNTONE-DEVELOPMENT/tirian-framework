@@ -6,6 +6,7 @@ use Throwable;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Debug\Timings;
 use Tirian\DX\Problem;
+use Tirian\Errors;
 
 // success is true, false, -1 (backend error) or -2 (message for the user)
 class Response
@@ -31,6 +32,7 @@ class Response
     public static function BackendError(Throwable $e)
     {
         error_log("Tirian backend error: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+        Errors::Report($e);
 
         // details only leave the server in dev
         $content = [

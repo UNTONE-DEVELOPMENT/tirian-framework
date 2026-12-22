@@ -52,6 +52,33 @@ class Assets
         return $html;
     }
 
+    // a bundle from Vite::AddEntry without the site's own index.js, plus the view's script if it has one
+    static function EntryTags($entry, $view = null)
+    {
+        $entries = [self::EntryKey($entry)];
+        $file = self::ViewFile((string)$view);
+        if ($file !== null && isset(self::Manifest()[$file])) {
+            $entries[] = $file;
+        }
+
+        $html = self::BundleTags($entries);
+        if (self::Dev() !== null) {
+            $html .= self::ReloadTag(self::Dev()["reload"]);
+        }
+        return $html;
+    }
+
+    // framework files have a different path on every machine, the entry's name is always the same
+    private static function EntryKey($name)
+    {
+        foreach (self::Manifest() as $key => $item) {
+            if (!empty($item["isEntry"]) && isset($item["name"]) && $item["name"] == $name) {
+                return $key;
+            }
+        }
+        throw new Problem("The frontend was built without $name!", "Restart <code>./harmony dev</code>, or run <code>./harmony build</code> again.");
+    }
+
     private static function ReloadTag($port)
     {
         $url = "http://127.0.0.1:" . (int)$port . "/";
@@ -92,7 +119,13 @@ class Assets
         if ($view !== null && isset($manifest[$view])) {
             $entries[] = $view;
         }
+        return self::BundleTags($entries);
+    }
 
+    // $entries are manifest keys
+    private static function BundleTags($entries)
+    {
+        $manifest = self::Manifest();
         $css = [];
         $preload = [];
         $scripts = [];

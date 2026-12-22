@@ -1,0 +1,8 @@
+{
+    "name": "tirian-health-check",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "tirian-services": "workspace:*"
+    }
+}

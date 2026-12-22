@@ -4,6 +4,7 @@ namespace Tirian\Harmony\Commands;
 
 use Tirian\Config\AppConfigProvider;
 use Tirian\Config\Environment;
+use Tirian\Config\FrameworkConfig;
 use Tirian\Config\FrameworkConfigProvider;
 use Tirian\Config\Project;
 use Tirian\Harmony\HarmonyCommand;
@@ -24,6 +25,7 @@ class EnvCheck extends HarmonyCommand
 
         $known = [];
         $missing = [];
+        $devMissing = [];
 
         foreach ($providers as $label => $provider) {
             foreach ($provider->Definitions() as $name => $key) {
@@ -46,7 +48,11 @@ class EnvCheck extends HarmonyCommand
                 }
 
                 if ($from == "missing") {
-                    $missing[] = $name;
+                    if ($key["source"] == "env" && FrameworkConfig::IsDev()) {
+                        $devMissing[] = $name;
+                    } else {
+                        $missing[] = $name;
+                    }
                 }
 
                 $where = $label;
@@ -62,6 +68,10 @@ class EnvCheck extends HarmonyCommand
         if (count($missing) > 0) {
             $problems = true;
             echo "\nMissing required keys: " . implode(", ", $missing) . "\n";
+        }
+
+        if (count($devMissing) > 0) {
+            echo "\nNot set, fine in dev but required in prod: " . implode(", ", $devMissing) . "\n";
         }
 
         $unknown = [];

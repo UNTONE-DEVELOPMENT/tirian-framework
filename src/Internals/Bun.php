@@ -6,6 +6,7 @@ use RuntimeException;
 use Tirian\Config\AppConfigProvider;
 use Tirian\Config\FrameworkConfigProvider;
 use Tirian\Config\Project;
+use Tirian\Plugin;
 use Tirian\Registries\Services;
 use Tirian\Utils\Utils;
 
@@ -152,17 +153,35 @@ class Bun
             "TIRIAN_SERVICE" => $name,
             "TIRIAN_ROOT" => Utils::GetRootPath(),
             "TIRIAN_CONFIG" => json_encode(self::Config()),
+            "TIRIAN_SITE" => Project::Name(),
+            "TIRIAN_SERVICES" => json_encode(array_keys(Services::GetAll())),
+            "TIRIAN_PLUGINS" => json_encode(self::PluginNames()),
         ];
         return [$command, $env];
     }
 
+    private static function PluginNames()
+    {
+        $names = [];
+        foreach (Plugin::$enabled as $class => $plugin) {
+            $names[] = $class::Name();
+        }
+        return $names;
+    }
+
     // services pick this up within a few seconds and exit, systemd starts them again
-    static function RestartServices()
+    // no name restarts all of them
+    static function RestartServices($name = null)
     {
         $folder = Utils::GetStoragePath();
+        $file = $folder . "/services.restart";
+        if ($name !== null) {
+            $folder .= "/services";
+            $file = $folder . "/" . $name . ".restart";
+        }
         if (!is_dir($folder)) {
             mkdir($folder, 0775, true);
         }
-        file_put_contents($folder . "/services.restart", (string)time());
+        file_put_contents($file, (string)time());
     }
 }

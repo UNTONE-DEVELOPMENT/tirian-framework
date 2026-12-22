@@ -55,7 +55,11 @@ class NewSite extends HarmonyCommand
             $target = getcwd() . "/" . $target;
         }
         if (is_dir($target) && count(scandir($target)) > 2) {
-            throw new RuntimeException("$target already exists and is not empty, use harmony init inside it");
+            $harmony = "harmony";
+            if ($framework != "") {
+                $harmony = $framework . "/harmony";
+            }
+            throw new RuntimeException("$target already exists and is not empty, run $harmony init inside it");
         }
         if (!is_dir($target)) {
             mkdir($target, 0775, true);

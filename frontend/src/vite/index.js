@@ -2,7 +2,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // the package is usually a symlink out of node_modules, so plain imports of
 // vite would resolve from the framework folder. fall back to the site's own copy
@@ -49,6 +49,16 @@ function listViewEntries(root) {
             name = name + "-view";
         }
         entries[name] = path.join(viewsDir, file);
+    }
+    return entries;
+}
+
+// pages that come with a plugin, like the admin. Vite::AddEntry on the php side fills this in
+function pluginEntries() {
+    const entries = {};
+    const listed = JSON.parse(process.env.TIRIAN_ENTRIES ?? "{}");
+    for (const name in listed) {
+        entries[name] = fileURLToPath(new URL("../" + listed[name], import.meta.url));
     }
     return entries;
 }
@@ -148,11 +158,11 @@ function reloadPlugin(watchDirs) {
     };
 }
 
-// every simple-icons svg into the build as brand-icons/, tirian/ui fetches the ones a page uses
-function brandIconsPlugin() {
+// every simple-icons and lucide svg into the build, tirian/ui fetches the ones a page uses
+function iconsPlugin() {
     let outDir = null;
     return {
-        name: "tirian:brand-icons",
+        name: "tirian:icons",
         apply: "build",
         configResolved(config) {
             outDir = path.resolve(config.root, config.build.outDir);
@@ -160,8 +170,32 @@ function brandIconsPlugin() {
         writeBundle() {
             // the package doesn't export package.json, any icon finds the folder
             const require = createRequire(import.meta.url);
-            const icons = path.dirname(require.resolve("simple-icons/icons/github.svg"));
-            fs.cpSync(icons, path.join(outDir, "brand-icons"), { recursive: true });
+            const brand = path.dirname(require.resolve("simple-icons/icons/github.svg"));
+            fs.cpSync(brand, path.join(outDir, "brand-icons"), { recursive: true });
+            const lucide = path.dirname(require.resolve("lucide-static/icons/check.svg"));
+            fs.cpSync(lucide, path.join(outDir, "lucide-icons"), { recursive: true });
+        }
+    };
+}
+
+// maps would show everyone the original code, so they never stay in public
+function sourceMapsPlugin(siteRoot) {
+    let assets = null;
+    return {
+        name: "tirian:source-maps",
+        apply: "build",
+        configResolved(config) {
+            assets = path.resolve(config.root, config.build.outDir, "assets");
+        },
+        writeBundle() {
+            const folder = path.join(siteRoot, "storage/sourcemaps");
+            fs.mkdirSync(folder, { recursive: true });
+            for (const file of fs.readdirSync(assets)) {
+                if (file.endsWith(".map")) {
+                    fs.copyFileSync(path.join(assets, file), path.join(folder, file));
+                    fs.unlinkSync(path.join(assets, file));
+                }
+            }
         }
     };
 }
@@ -195,7 +229,14 @@ export async function tirian(overrides = {}, modify = null) {
         plugins.push(svelteModule.svelte());
     }
 
-    plugins.push(brandIconsPlugin());
+    plugins.push(iconsPlugin());
+
+    // hidden means the js doesn't mention its map
+    let sourcemap = false;
+    if (process.env.TIRIAN_SOURCE_MAPS === "1") {
+        sourcemap = "hidden";
+        plugins.push(sourceMapsPlugin(siteRoot));
+    }
 
     plugins.push(reloadPlugin([
         path.join(siteRoot, "app"),
@@ -205,6 +246,7 @@ export async function tirian(overrides = {}, modify = null) {
     const input = {
         index: path.join(root, "src/index.js"),
         ...listViewEntries(root),
+        ...pluginEntries(),
     };
 
     // vite empties outDir on every watch rebuild, php has no manifest until it finishes.
@@ -230,6 +272,7 @@ export async function tirian(overrides = {}, modify = null) {
             outDir: path.resolve(siteRoot, "public/dist"),
             emptyOutDir,
             manifest: true,
+            sourcemap,
             cssCodeSplit: true,
             rollupOptions: {
                 input,

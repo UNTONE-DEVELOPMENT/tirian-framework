@@ -2,6 +2,7 @@
 
 namespace Tirian\Harmony\Commands;
 
+use RuntimeException;
 use Throwable;
 use Tirian\Harmony\HarmonyCommand;
 use Tirian\Internals\TaskRunner;
@@ -19,6 +20,12 @@ class RunTask extends HarmonyCommand
                 echo "  " . $task . "\n";
             }
             return 0;
+        }
+
+        // these throw before there's a run to log
+        TaskRunner::Create($params[0]);
+        if (TaskRunner::IsRunning($params[0])) {
+            throw new RuntimeException("Task '" . $params[0] . "' is already running");
         }
 
         try {

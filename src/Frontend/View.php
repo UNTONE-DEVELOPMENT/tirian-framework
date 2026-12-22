@@ -7,6 +7,7 @@ use Tirian\API\Response;
 use Tirian\Debug\DebugPanel;
 use Tirian\Debug\Timings;
 use Tirian\Internals\RouteBlock;
+use Tirian\Plugins\ErrorCollector\ErrorCollector;
 use Tirian\Plugins\Session\Session;
 use Tirian\Registries\Layouts;
 use Tirian\Registries\Views;
@@ -177,6 +178,9 @@ class View
 
     static function EmbedTags()
     {
+        if (ErrorCollector::IsEnabled()) {
+            echo ErrorCollector::ScriptTag();
+        }
         echo Embed::Tags();
 
         // tirian/requests picks this up and sends it as X-CSRF-Token

@@ -28,6 +28,11 @@ class App
         self::$current = $this;
         set_exception_handler([self::class, "Fail"]);
 
+        // set first so error pages get it too, also replaces php's own version header
+        if (PHP_SAPI != "cli") {
+            header("X-Powered-By: Tirian (https://tirian.cc)");
+        }
+
         $root = Project::Root();
         Project::Data();
         Environment::Load($root);
@@ -151,6 +156,11 @@ class App
     static function Fail($e)
     {
         error_log("Tirian: " . get_class($e) . ": " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+
+        // typing a command wrong isn't worth collecting, tasks report their own
+        if (PHP_SAPI != "cli") {
+            Errors::Report($e);
+        }
 
         if (PHP_SAPI == "cli") {
             if ($e instanceof Problem) {

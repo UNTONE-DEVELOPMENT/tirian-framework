@@ -9,10 +9,11 @@ use RuntimeException;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Plugin;
 
-// one bucket per site, any s3 compatible storage (r2, minio, aws)
+// the site's bucket, plus any more it names in 'buckets'. any s3 compatible storage (r2, minio, aws)
 class S3 extends Plugin
 {
-    private $client = null;
+    // one per bucket, the main one's name is empty
+    private $clients = [];
 
     function Register()
     {
@@ -26,55 +27,92 @@ class S3 extends Plugin
         $this->Key("S3_ACCESS_KEY_SECRET", "string", required: true, aliases: ["ACCESS_KEY_SECRET"]);
         // r2 wants auto, aws wants a real region
         $this->Key("S3_REGION", "string", default: "auto");
+
+        foreach ($this->Extra() as $name) {
+            if (!is_string($name) || !preg_match('/^[a-z][a-z0-9_]*$/', $name)) {
+                throw new RuntimeException("S3 option 'buckets' has to be a list of lowercase names like ['depot']");
+            }
+            $prefix = "S3_" . strtoupper($name) . "_";
+            $this->Key($prefix . "BUCKET", "string", required: true);
+            $this->Key($prefix . "ENDPOINT", "string", default: "");
+            $this->Key($prefix . "ACCESS_KEY_ID", "string", default: "");
+            $this->Key($prefix . "ACCESS_KEY_SECRET", "string", default: "");
+            $this->Key($prefix . "REGION", "string", default: "");
+        }
     }
 
-    static function Bucket()
+    // names from the 'buckets' option, the site's main bucket isn't in here
+    private function Extra()
     {
-        return FrameworkConfig::Get("S3_BUCKET");
+        return $this->Option("buckets", []);
+    }
+
+    // a bucket's own value, extra buckets use the main one's for anything they leave empty
+    private function Setting($name, $bucket)
+    {
+        if ($bucket === null) {
+            return FrameworkConfig::Get("S3_" . $name);
+        }
+        if (!in_array($bucket, $this->Extra(), true)) {
+            throw new RuntimeException("There's no S3 bucket called '$bucket', add it to the S3 plugin's 'buckets' option");
+        }
+
+        $value = FrameworkConfig::Get("S3_" . strtoupper($bucket) . "_" . $name);
+        if ($value == "") {
+            return FrameworkConfig::Get("S3_" . $name);
+        }
+        return $value;
+    }
+
+    // $bucket is a name from the 'buckets' option everywhere in here, null is the main one
+    static function Bucket($bucket = null)
+    {
+        return self::Instance()->Setting("BUCKET", $bucket);
     }
 
     // the raw aws client, for anything the helpers below don't cover
-    static function Client()
+    static function Client($bucket = null)
     {
         $plugin = self::Instance();
-        if ($plugin->client !== null) {
-            return $plugin->client;
+        $name = $bucket ?? "";
+        if (isset($plugin->clients[$name])) {
+            return $plugin->clients[$name];
         }
 
         $credentials = new Credentials(
-            FrameworkConfig::Get("S3_ACCESS_KEY_ID"),
-            FrameworkConfig::Get("S3_ACCESS_KEY_SECRET")
+            $plugin->Setting("ACCESS_KEY_ID", $bucket),
+            $plugin->Setting("ACCESS_KEY_SECRET", $bucket)
         );
 
-        $plugin->client = new S3Client([
-            "region" => FrameworkConfig::Get("S3_REGION"),
-            "endpoint" => FrameworkConfig::Get("S3_ENDPOINT"),
+        $plugin->clients[$name] = new S3Client([
+            "region" => $plugin->Setting("REGION", $bucket),
+            "endpoint" => $plugin->Setting("ENDPOINT", $bucket),
             "version" => "latest",
             "credentials" => $credentials,
         ]);
-        return $plugin->client;
+        return $plugin->clients[$name];
     }
 
     // throws when the upload fails
-    static function Put($path, $body, $contentType = null)
+    static function Put($path, $body, $contentType = null, $bucket = null)
     {
         $args = [
-            "Bucket" => self::Bucket(),
+            "Bucket" => self::Bucket($bucket),
             "Key" => $path,
             "Body" => $body,
         ];
         if ($contentType !== null) {
             $args["ContentType"] = $contentType;
         }
-        self::Client()->putObject($args);
+        self::Client($bucket)->putObject($args);
     }
 
     // the file's contents, null when it isn't there
-    static function Get($path)
+    static function Get($path, $bucket = null)
     {
         try {
-            $object = self::Client()->getObject([
-                "Bucket" => self::Bucket(),
+            $object = self::Client($bucket)->getObject([
+                "Bucket" => self::Bucket($bucket),
                 "Key" => $path,
             ]);
         } catch (S3Exception $e) {
@@ -86,21 +124,61 @@ class S3 extends Plugin
         return (string)$object["Body"];
     }
 
-    static function Exists($path)
+    static function Exists($path, $bucket = null)
     {
-        return self::Client()->doesObjectExistV2(self::Bucket(), $path);
+        return self::Client($bucket)->doesObjectExistV2(self::Bucket($bucket), $path);
     }
 
-    static function Delete($path)
+    // in bytes, null when it isn't there
+    static function Size($path, $bucket = null)
     {
-        self::Client()->deleteObject([
-            "Bucket" => self::Bucket(),
+        try {
+            $result = self::Client($bucket)->headObject([
+                "Bucket" => self::Bucket($bucket),
+                "Key" => $path,
+            ]);
+        } catch (S3Exception $e) {
+            if ($e->getStatusCode() == 404) {
+                return null;
+            }
+            throw $e;
+        }
+        return (int)$result["ContentLength"];
+    }
+
+    // a url anyone can download the file from until it runs out
+    static function PresignGet($path, $seconds = 1800, $bucket = null)
+    {
+        $client = self::Client($bucket);
+        $command = $client->getCommand("GetObject", [
+            "Bucket" => self::Bucket($bucket),
+            "Key" => $path,
+        ]);
+        return (string)$client->createPresignedRequest($command, "+" . (int)$seconds . " seconds")->getUri();
+    }
+
+    // a url to PUT one file to, whoever uploads has to send the same content type
+    static function PresignPut($path, $contentType, $seconds = 3600, $bucket = null)
+    {
+        $client = self::Client($bucket);
+        $command = $client->getCommand("PutObject", [
+            "Bucket" => self::Bucket($bucket),
+            "Key" => $path,
+            "ContentType" => $contentType,
+        ]);
+        return (string)$client->createPresignedRequest($command, "+" . (int)$seconds . " seconds")->getUri();
+    }
+
+    static function Delete($path, $bucket = null)
+    {
+        self::Client($bucket)->deleteObject([
+            "Bucket" => self::Bucket($bucket),
             "Key" => $path,
         ]);
     }
 
     // every file under a prefix, in batches of 1000 (the most s3 deletes at once)
-    static function DeleteFolder($prefix)
+    static function DeleteFolder($prefix, $bucket = null)
     {
         $prefix = rtrim($prefix, "/") . "/";
         // an empty prefix would be the whole bucket
@@ -108,10 +186,10 @@ class S3 extends Plugin
             throw new RuntimeException("S3::DeleteFolder needs a prefix");
         }
 
-        $client = self::Client();
+        $client = self::Client($bucket);
         do {
             $objects = $client->listObjectsV2([
-                "Bucket" => self::Bucket(),
+                "Bucket" => self::Bucket($bucket),
                 "Prefix" => $prefix,
             ]);
 
@@ -124,7 +202,7 @@ class S3 extends Plugin
             }
 
             $result = $client->deleteObjects([
-                "Bucket" => self::Bucket(),
+                "Bucket" => self::Bucket($bucket),
                 "Delete" => ["Objects" => $keys],
             ]);
 

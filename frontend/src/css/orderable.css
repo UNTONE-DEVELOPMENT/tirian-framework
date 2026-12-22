@@ -1,0 +1,18 @@
+@layer tirian {
+    .dragged-clone {
+        position: fixed !important;
+        top: 0;
+        left: 0;
+        width: var(--drag-width);
+        height: var(--drag-height);
+        z-index: 50000;
+        pointer-events: none;
+        background: var(--t-bg-2);
+        border-radius: var(--t-radius-small);
+        box-shadow: var(--t-shadow);
+    }
+
+    .drag-placeholder {
+        height: var(--placeholder-height, 40px);
+    }
+}

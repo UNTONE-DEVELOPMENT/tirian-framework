@@ -15,7 +15,7 @@ class Routes extends HarmonyCommand
         $root = Utils::GetRootPath() . "/";
 
         foreach (Routing::Collect() as $route) {
-            $keys = call_user_func($route["keys"]);
+            $keys = $route["block"]()->Keys();
             $target = str_replace($root, "", $route["target"]);
 
             echo str_pad($route["method"], 6);

@@ -8,6 +8,7 @@ use Tirian\Database\Connection;
 use Tirian\Plugin;
 use Tirian\Registries\Migrations;
 use Tirian\Registries\RouteExtensions;
+use Tirian\Utils\Utils;
 
 // only the session, the app loads its own user from UserID()
 // nothing touches the db or sends a cookie until something asks for it
@@ -16,12 +17,22 @@ class Session extends Plugin
     const RETURN_COOKIE = "last_path";
 
     private $loaded = false;
-    private $row = null;
+    // every account logged in on this browser, the active one first
+    private $sessions = [];
     private $blocked = false;
     private $bearer = false;
+    // the cookie came from read_cookie and has to be rewritten
+    private $oldCookie = false;
 
     function Register()
     {
+        if (!is_int($this->MaxAccounts()) || $this->MaxAccounts() < 1) {
+            throw new RuntimeException("Session option 'max_accounts' has to be a number, 1 or more");
+        }
+        if ($this->Option("read_cookie") !== null && !is_callable($this->Option("read_cookie"))) {
+            throw new RuntimeException("Session option 'read_cookie' has to be a callable like [\\App\\OldCookie::class, 'Read']");
+        }
+
         $this->Key("SESSION_COOKIE", "string", default: "session");
         $this->Key("SESSION_LIFETIME", "int", default: 2592000);
 
@@ -45,15 +56,94 @@ class Session extends Plugin
         return (int)$row["UserID"];
     }
 
-    // logs a user in, the old key is dropped so it can't be reused
+    // logs a user in and makes them the active account, their old key is dropped so it can't be reused
     static function Login($id)
     {
         self::Instance()->StartFor($id);
     }
 
+    // logs out the active account, the next one becomes active if there is one
     static function Logout()
     {
+        $id = self::UserID();
+        if ($id !== null) {
+            self::Instance()->Finish($id);
+        }
+    }
+
+    // logs out one account of this browser
+    static function LogoutAccount($id)
+    {
+        self::Instance()->Finish((int)$id);
+    }
+
+    // logs out every account of this browser
+    static function LogoutAll()
+    {
         self::Instance()->Finish();
+    }
+
+    // user ids logged in on this browser, sorted so switching doesn't move them around
+    static function Accounts()
+    {
+        $plugin = self::Instance();
+        $plugin->Load();
+
+        $ids = [];
+        foreach ($plugin->sessions as $session) {
+            $ids[] = (int)$session["UserID"];
+        }
+        sort($ids);
+        return $ids;
+    }
+
+    static function MaxAccountCount()
+    {
+        return self::Instance()->MaxAccounts();
+    }
+
+    // whether this user, or anyone new without an id, still fits next to the accounts logged in here
+    static function CanAddAccount($id = null)
+    {
+        $plugin = self::Instance();
+        $plugin->Load();
+        return $plugin->HasRoomFor($id);
+    }
+
+    // makes another account the active one, false when it isn't logged in here
+    static function SwitchTo($id)
+    {
+        return self::Instance()->Activate($id);
+    }
+
+    // everywhere the active user is logged in: ID, IP, UserAgent, Date, LastUsed, Current
+    static function Devices()
+    {
+        $row = self::Instance()->Row();
+        if ($row === null) {
+            return [];
+        }
+
+        $devices = Connection::execSelect(
+            "SELECT `Key` AS ID, IP, UserAgent, Date, LastUsed FROM System_Sessions WHERE UserID = ? AND Expires > ? ORDER BY LastUsed IS NULL, LastUsed DESC",
+            "is",
+            [(int)$row["UserID"], date("Y-m-d H:i:s")]
+        );
+        foreach ($devices as $index => $device) {
+            $devices[$index]["Current"] = $device["ID"] == $row["Key"];
+        }
+        return $devices;
+    }
+
+    // logs the active user out somewhere else, takes an ID from Devices(). false for the session in use
+    static function RevokeDevice($id)
+    {
+        $row = self::Instance()->Row();
+        if ($row === null || $id === $row["Key"]) {
+            return false;
+        }
+        Connection::execOperation("DELETE FROM System_Sessions WHERE `Key` = ? AND UserID = ?", "si", [(string)$id, (int)$row["UserID"]]);
+        return true;
     }
 
     // empty when there is no session
@@ -124,7 +214,7 @@ class Session extends Plugin
         if (!is_string($path)) {
             return null;
         }
-        if (!preg_match('#^/[A-Za-z0-9/_\-.~%?&=+@]*$#', $path)) {
+        if (!preg_match('#^/[A-Za-z0-9/_\-.~%?&=+@:,;!$*()|{}[\]^\']*$#D', $path)) {
             return null;
         }
         if (str_starts_with($path, "//")) {
@@ -143,55 +233,143 @@ class Session extends Plugin
         return FrameworkConfig::Get("SESSION_COOKIE");
     }
 
+    // the active account's session
     private function Row()
+    {
+        $this->Load();
+        return $this->sessions[0] ?? null;
+    }
+
+    private function Load()
     {
         if ($this->blocked) {
             throw new RuntimeException("Session was used on a route marked noSession");
         }
         if ($this->loaded) {
-            return $this->row;
+            return;
         }
         $this->loaded = true;
 
-        $key = $this->RawKey();
-        if ($key === null) {
-            return null;
+        $keys = $this->RawKeys();
+        if (count($keys) == 0) {
+            return;
         }
 
-        $rows = Connection::execSelect(
-            "SELECT UserID, Csrf FROM System_Sessions WHERE `Key` = ? AND Expires > ?",
-            "ss",
-            [hash("sha256", $key), date("Y-m-d H:i:s")]
-        );
-        if (count($rows) == 0) {
-            if (!$this->bearer) {
-                $this->SendCookie($this->CookieName(), "", time() - 3600);
-            }
-            return null;
+        $hashes = [];
+        foreach ($keys as $key) {
+            $hashes[] = hash("sha256", $key);
         }
-        $this->row = $rows[0];
-        return $this->row;
+        $placeholders = implode(", ", array_fill(0, count($hashes), "?"));
+        $rows = Connection::execSelect(
+            "SELECT `Key`, UserID, Csrf, Expires, LastUsed FROM System_Sessions WHERE `Key` IN ($placeholders) AND Expires > ?",
+            str_repeat("s", count($hashes) + 1),
+            array_merge($hashes, [date("Y-m-d H:i:s")])
+        );
+
+        // the cookie's order matters, the first one is the active account
+        foreach ($keys as $index => $key) {
+            foreach ($rows as $row) {
+                if ($row["Key"] == $hashes[$index]) {
+                    $row["RawKey"] = $key;
+                    $this->sessions[] = $row;
+                }
+            }
+        }
+
+        if (!$this->bearer && (count($this->sessions) != count($keys) || $this->oldCookie)) {
+            $this->WriteCookie();
+        }
+        if (count($this->sessions) > 0) {
+            $this->Touch();
+        }
     }
 
-    // the raw key from the cookie, or from an Authorization: Bearer header for apps
-    private function RawKey()
+    private function MaxAccounts()
+    {
+        return $this->Option("max_accounts", 1);
+    }
+
+    private function IsKey($key)
+    {
+        return is_string($key) && preg_match('/^[0-9A-Za-z]{64}$/D', $key) === 1;
+    }
+
+    // the raw keys from the cookie, or one from an Authorization: Bearer header for apps
+    private function RawKeys()
     {
         $this->bearer = false;
-        $key = $_COOKIE[$this->CookieName()] ?? "";
+        $cookie = $_COOKIE[$this->CookieName()] ?? "";
 
-        if ($key == "") {
+        if ($cookie == "") {
             $header = $_SERVER['HTTP_AUTHORIZATION'] ?? "";
-            if (preg_match('/^Bearer\s+(\S+)$/', $header, $match)) {
-                $key = $match[1];
+            if (preg_match('/^Bearer\s+(\S+)$/', $header, $match) && $this->IsKey($match[1])) {
                 $this->bearer = true;
+                return [$match[1]];
+            }
+            return [];
+        }
+        if (!is_string($cookie)) {
+            return [];
+        }
+
+        $keys = $this->ValidKeys(explode(".", $cookie));
+        if (count($keys) == 0 && $this->Option("read_cookie") !== null) {
+            $keys = $this->ValidKeys(call_user_func($this->Option("read_cookie"), $cookie));
+            $this->oldCookie = count($keys) > 0;
+        }
+        return array_slice($keys, 0, $this->MaxAccounts());
+    }
+
+    private function ValidKeys($keys)
+    {
+        $valid = [];
+        foreach ($keys as $key) {
+            if ($this->IsKey($key) && !in_array($key, $valid)) {
+                $valid[] = $key;
             }
         }
+        return $valid;
+    }
 
-        if (!is_string($key) || !preg_match('/^[0-9a-f]{64}$/', $key)) {
-            $this->bearer = false;
-            return null;
+    // keeps the active session's info fresh, and sessions that get used never run out
+    private function Touch()
+    {
+        $active = $this->sessions[0];
+        $now = time();
+
+        // every few minutes is enough, this shouldn't write on every request
+        if ($active["LastUsed"] === null || strtotime($active["LastUsed"]) < $now - 300) {
+            Connection::execOperation(
+                "UPDATE System_Sessions SET LastUsed = ?, IP = ?, UserAgent = ? WHERE `Key` = ?",
+                "ssss",
+                [date("Y-m-d H:i:s", $now), $this->IP(), $this->UserAgent(), $active["Key"]]
+            );
         }
-        return $key;
+
+        $expires = $now + FrameworkConfig::Get("SESSION_LIFETIME");
+        if (strtotime($active["Expires"]) > $expires - 86400 || headers_sent()) {
+            return;
+        }
+        foreach ($this->sessions as $session) {
+            Connection::execOperation(
+                "UPDATE System_Sessions SET Expires = ? WHERE `Key` = ?",
+                "ss",
+                [date("Y-m-d H:i:s", $expires), $session["Key"]]
+            );
+        }
+        if (!$this->bearer) {
+            $this->WriteCookie();
+        }
+    }
+
+    private function IP()
+    {
+        return substr(Utils::ClientIP(), 0, 45);
+    }
+
+    private function UserAgent()
+    {
+        return mb_substr(mb_scrub($_SERVER['HTTP_USER_AGENT'] ?? "", "UTF-8"), 0, 255);
     }
 
     private function StartFor($id)
@@ -199,30 +377,39 @@ class Session extends Plugin
         if (!is_int($id) && !(is_string($id) && ctype_digit($id))) {
             throw new RuntimeException("Session::Login needs a numeric user id");
         }
+        $this->Load();
+        if (!$this->HasRoomFor($id)) {
+            throw new RuntimeException("Already logged into " . $this->MaxAccounts() . " accounts, check Session::CanAddAccount() first");
+        }
 
-        $old = $this->RawKey();
-        if ($old !== null) {
-            Connection::execOperation("DELETE FROM System_Sessions WHERE `Key` = ?", "s", [hash("sha256", $old)]);
+        // the same account logging in again replaces its old session, so does anyone when there's only one
+        $others = [];
+        foreach ($this->sessions as $session) {
+            if ($this->MaxAccounts() == 1 || $this->bearer || (int)$session["UserID"] == (int)$id) {
+                $this->DeleteKey($session["Key"]);
+                continue;
+            }
+            $others[] = $session;
         }
 
         $key = bin2hex(random_bytes(32));
-        $csrf = bin2hex(random_bytes(32));
-        $expires = time() + FrameworkConfig::Get("SESSION_LIFETIME");
-
-        Connection::insert("System_Sessions", [
+        $now = date("Y-m-d H:i:s");
+        $row = [
             "Key" => hash("sha256", $key),
             "UserID" => (int)$id,
-            "Csrf" => $csrf,
-            "Date" => date("Y-m-d H:i:s"),
-            "Expires" => date("Y-m-d H:i:s", $expires),
-            "IP" => substr($_SERVER['REMOTE_ADDR'] ?? "", 0, 45),
-            "UserAgent" => substr($_SERVER['HTTP_USER_AGENT'] ?? "", 0, 255),
-        ]);
+            "Csrf" => bin2hex(random_bytes(32)),
+            "Date" => $now,
+            "Expires" => date("Y-m-d H:i:s", time() + FrameworkConfig::Get("SESSION_LIFETIME")),
+            "LastUsed" => $now,
+            "IP" => $this->IP(),
+            "UserAgent" => $this->UserAgent(),
+        ];
+        Connection::insert("System_Sessions", $row);
 
-        $this->SendCookie($this->CookieName(), $key, $expires);
-        $this->loaded = true;
+        $row["RawKey"] = $key;
+        $this->sessions = array_merge([$row], $others);
         $this->bearer = false;
-        $this->row = ["UserID" => (int)$id, "Csrf" => $csrf];
+        $this->WriteCookie();
 
         // cleaning up now and then is enough
         if (random_int(1, 100) == 1) {
@@ -230,18 +417,77 @@ class Session extends Plugin
         }
     }
 
-    private function Finish()
+    private function HasRoomFor($id)
     {
-        $key = $this->RawKey();
-        if ($key !== null) {
-            Connection::execOperation("DELETE FROM System_Sessions WHERE `Key` = ?", "s", [hash("sha256", $key)]);
+        if ($this->MaxAccounts() == 1 || $this->bearer) {
+            return true;
         }
-        if (isset($_COOKIE[$this->CookieName()])) {
+        foreach ($this->sessions as $session) {
+            if ($id !== null && (int)$session["UserID"] == (int)$id) {
+                return true;
+            }
+        }
+        return count($this->sessions) < $this->MaxAccounts();
+    }
+
+    // logs out one account of this browser, or all of them when no id is given
+    private function Finish($id = null)
+    {
+        $this->Load();
+
+        $left = [];
+        foreach ($this->sessions as $session) {
+            if ($id === null || (int)$session["UserID"] == (int)$id) {
+                $this->DeleteKey($session["Key"]);
+                continue;
+            }
+            $left[] = $session;
+        }
+        $this->sessions = $left;
+
+        if (!$this->bearer && isset($_COOKIE[$this->CookieName()])) {
+            $this->WriteCookie();
+        }
+    }
+
+    private function Activate($id)
+    {
+        $this->Load();
+
+        foreach ($this->sessions as $index => $session) {
+            if ((int)$session["UserID"] != (int)$id) {
+                continue;
+            }
+            if ($index == 0) {
+                return true;
+            }
+            array_splice($this->sessions, $index, 1);
+            array_unshift($this->sessions, $session);
+            $this->WriteCookie();
+            $this->Touch();
+            return true;
+        }
+        return false;
+    }
+
+    private function DeleteKey($hash)
+    {
+        Connection::execOperation("DELETE FROM System_Sessions WHERE `Key` = ?", "s", [$hash]);
+    }
+
+    // every account's key, the active one first
+    private function WriteCookie()
+    {
+        if (count($this->sessions) == 0) {
             $this->SendCookie($this->CookieName(), "", time() - 3600);
+            return;
         }
-        $this->loaded = true;
-        $this->bearer = false;
-        $this->row = null;
+
+        $keys = [];
+        foreach ($this->sessions as $session) {
+            $keys[] = $session["RawKey"];
+        }
+        $this->SendCookie($this->CookieName(), implode(".", $keys), time() + FrameworkConfig::Get("SESSION_LIFETIME"));
     }
 
     private function SendCookie($name, $value, $expires)

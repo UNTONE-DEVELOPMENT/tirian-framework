@@ -2,8 +2,11 @@
 
 namespace Tirian\Harmony\Commands;
 
+use Throwable;
+use Tirian\Errors;
 use Tirian\Harmony\HarmonyCommand;
 use Tirian\Internals\TaskRunner;
+use Tirian\Plugin;
 
 class Cron extends HarmonyCommand
 {
@@ -12,6 +15,15 @@ class Cron extends HarmonyCommand
 
     function Run($params)
     {
+        foreach (Plugin::$enabled as $class => $plugin) {
+            try {
+                $plugin->OnCron();
+            } catch (Throwable $e) {
+                fwrite(STDERR, $class . " failed: " . $e->getMessage() . "\n");
+                Errors::Report($e, "task", $class);
+            }
+        }
+
         $failed = TaskRunner::Tick();
         if ($failed > 0) {
             return 1;

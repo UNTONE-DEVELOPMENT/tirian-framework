@@ -28,6 +28,7 @@
     ],
     "dependencies": {
         "dompurify": "^3.4.2",
+        "lucide-static": "^1.94.0",
         "simple-icons": "^16.41.0",
         "tippy.js": "^6.3.7",
         "vanilla-lazyload": "^18.0.0"

@@ -195,6 +195,9 @@ class OauthLogin extends Plugin
             throw ViewStop::Message(500, "Login failed");
         }
 
+        if (!Session::CanAddAccount($result)) {
+            throw ViewStop::Message(403, "You're already logged into " . Session::MaxAccountCount() . " accounts, log out of one first");
+        }
         Session::Login($result);
         throw new ViewStop(302, Session::ReturnPath("/"));
     }

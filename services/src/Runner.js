@@ -1,4 +1,4 @@
-import { stat } from "node:fs/promises";
+import { mkdir, stat, unlink, writeFile } from "node:fs/promises";
 
 // harmony starts one of these per service: bun Runner.js <service folder>
 // config comes from php in TIRIAN_CONFIG, so .env is only ever read in one place
@@ -10,7 +10,12 @@ const config = JSON.parse(process.env.TIRIAN_CONFIG);
 
 // deploys touch this, services exit and systemd starts them on the new code
 const RESTART_MARKER = root + "/storage/services.restart";
+// the admin restarts one service at a time with this one
+const OWN_RESTART_MARKER = root + "/storage/services/" + name + ".restart";
 const RESTART_CHECK_MS = 5000;
+
+// php reads this to know the service is alive, see ServiceStatus.php
+const STATUS_FILE = root + "/storage/services/" + name + ".json";
 
 const module = await import(folder + "/index.js");
 if (typeof module.default !== "function") {
@@ -21,6 +26,9 @@ const service = new module.default();
 service.name = name;
 service.root = root;
 service.config = config;
+service.site = process.env.TIRIAN_SITE;
+service.services = JSON.parse(process.env.TIRIAN_SERVICES);
+service.plugins = JSON.parse(process.env.TIRIAN_PLUGINS);
 
 let stopping = false;
 
@@ -36,6 +44,10 @@ async function Stop(code) {
         service.Error("Stop failed: " + (e.stack ?? e));
         code = 1;
     }
+    try {
+        await unlink(STATUS_FILE);
+    } catch {
+    }
     process.exit(code);
 }
 
@@ -46,34 +58,95 @@ process.on("SIGINT", function () {
     Stop(0);
 });
 
-async function MarkerTime() {
+// the status file stays, so HealthCheck sees that nobody stopped it on purpose
+function Crash(e) {
+    service.Error("Crashed: " + (e?.stack ?? e));
+    process.exit(1);
+}
+
+process.on("uncaughtException", Crash);
+process.on("unhandledRejection", Crash);
+
+async function MarkerTime(file) {
     try {
-        const info = await stat(RESTART_MARKER);
+        const info = await stat(file);
         return info.mtimeMs;
     } catch {
         return 0;
     }
 }
 
-const startedMarker = await MarkerTime();
+const started = Math.floor(Date.now() / 1000);
+
+let tickStarted = null;
+
+async function Problem() {
+    if (tickStarted !== null && Date.now() - tickStarted > service.stuckAfter) {
+        return "It's been stuck on the same thing for " + Math.round((Date.now() - tickStarted) / 60000) + " minutes.";
+    }
+
+    const timeout = Bun.sleep(4000).then(function () {
+        return "Its own check didn't finish.";
+    });
+    try {
+        const problem = await Promise.race([service.Check(), timeout]);
+        if (typeof problem === "string" && problem !== "") {
+            return problem;
+        }
+        return null;
+    } catch (e) {
+        return "Its own check failed: " + e.message;
+    }
+}
+
+async function WriteStatus() {
+    const problem = await Problem();
+    if (stopping) {
+        return;
+    }
+    const status = { pid: process.pid, started: started, seen: Math.floor(Date.now() / 1000), problem: problem };
+    try {
+        await writeFile(STATUS_FILE, JSON.stringify(status));
+    } catch (e) {
+        service.Error("Could not write " + STATUS_FILE + ": " + e.message);
+    }
+}
+
+const startedMarker = await MarkerTime(RESTART_MARKER);
+const startedOwnMarker = await MarkerTime(OWN_RESTART_MARKER);
 setInterval(async function () {
-    if (await MarkerTime() !== startedMarker) {
+    if (await MarkerTime(RESTART_MARKER) !== startedMarker) {
         service.Log("New deploy, restarting");
         Stop(0);
+        return;
     }
+    if (await MarkerTime(OWN_RESTART_MARKER) !== startedOwnMarker) {
+        service.Log("Restart asked for, restarting");
+        Stop(0);
+        return;
+    }
+    await WriteStatus();
 }, RESTART_CHECK_MS);
 
-await service.Start();
+try {
+    await service.Start();
+} catch (e) {
+    Crash(e);
+}
+await mkdir(root + "/storage/services", { recursive: true });
+await WriteStatus();
 service.Log("Started");
 
 // ticks never overlap, a slow one just delays the next
 async function Loop() {
     while (!stopping) {
+        tickStarted = Date.now();
         try {
             await service.Tick();
         } catch (e) {
             service.Error("Tick failed: " + (e.stack ?? e));
         }
+        tickStarted = null;
         await Bun.sleep(service.interval);
     }
 }

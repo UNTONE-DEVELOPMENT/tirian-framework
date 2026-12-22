@@ -22,7 +22,7 @@ class Builder
             };
         }
 
-        $code = Shell::Run(Vite::Command("build"), Vite::Dir(), $onLine);
+        $code = Shell::Run(Vite::Command("build"), Vite::Dir(), $onLine, array_merge(getenv(), Vite::Env()));
         if ($code != 0) {
             throw new RuntimeException("Frontend build failed (exit code $code)");
         }
@@ -35,6 +35,9 @@ class Builder
     static function Artifact($onLine = null)
     {
         $paths = ["public/dist"];
+        if (is_dir(Utils::GetStoragePath() . "/sourcemaps")) {
+            $paths[] = "storage/sourcemaps";
+        }
         $extra = Project::Json("artifact", []);
         if (is_array($extra)) {
             foreach ($extra as $path) {

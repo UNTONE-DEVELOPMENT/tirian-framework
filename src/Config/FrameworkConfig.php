@@ -14,6 +14,11 @@ class FrameworkConfig
         return FrameworkConfigProvider::Has($name);
     }
 
+    static function Skip($what, $names)
+    {
+        return FrameworkConfigProvider::Skip($what, $names);
+    }
+
     static function IsDev()
     {
         try {
@@ -26,6 +31,16 @@ class FrameworkConfig
     static function Warnings()
     {
         return array_values(ConfigProvider::$warnings);
+    }
+
+    // required .env keys that aren't set, from the framework and the app provider
+    static function Missing()
+    {
+        $missing = FrameworkConfigProvider::Instance()->Missing();
+        if (AppConfigProvider::$current !== null) {
+            $missing = array_merge($missing, AppConfigProvider::$current->Missing());
+        }
+        return $missing;
     }
 
     // problems from the framework and the app provider

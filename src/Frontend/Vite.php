@@ -9,6 +9,32 @@ use Tirian\Utils\Utils;
 // how harmony starts vite for a site
 class Vite
 {
+    private static $entries = [];
+    private static $sourceMaps = false;
+
+    // builds put them in storage/sourcemaps, never in public
+    static function KeepSourceMaps()
+    {
+        self::$sourceMaps = true;
+    }
+
+    // plugins with their own pages call this in Register(), $file is inside the tirian npm package's src
+    // print it with Assets::EntryTags
+    static function AddEntry($name, $file)
+    {
+        self::$entries[$name] = $file;
+    }
+
+    // what tirian/vite reads when harmony starts it
+    static function Env()
+    {
+        $env = ["TIRIAN_ENTRIES" => json_encode((object)self::$entries)];
+        if (self::$sourceMaps) {
+            $env["TIRIAN_SOURCE_MAPS"] = "1";
+        }
+        return $env;
+    }
+
     static function Dir()
     {
         return Utils::GetRootPath() . "/frontend";

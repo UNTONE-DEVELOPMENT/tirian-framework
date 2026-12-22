@@ -179,6 +179,10 @@ class Dev extends HarmonyCommand
                 if ($linked !== null) {
                     echo "Framework linked to $linked\n";
                 }
+                $missing = FrameworkConfig::Missing();
+                if (count($missing) > 0) {
+                    echo "Not set in .env: " . implode(", ", $missing) . "\n";
+                }
             }
             // the first build's output is dropped, later rebuilds are printed
             if ($up && !$printing && microtime(true) - $readyAt > 0.5) {
@@ -204,7 +208,7 @@ class Dev extends HarmonyCommand
 
     private function StartVite($reloadPort)
     {
-        $this->Start("vite", "35", "exec " . Vite::Command("build --watch"), Vite::Dir(), ["TIRIAN_RELOAD_PORT" => $reloadPort]);
+        $this->Start("vite", "35", "exec " . Vite::Command("build --watch"), Vite::Dir(), array_merge(Vite::Env(), ["TIRIAN_RELOAD_PORT" => $reloadPort]));
     }
 
     // bun --watch restarts a service when its files change

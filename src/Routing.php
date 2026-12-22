@@ -17,6 +17,7 @@ use Tirian\Internals\RouteBlock;
 use Tirian\Registries\Api as ApiRegistry;
 use Tirian\Registries\DataControllers;
 use Tirian\Registries\Views;
+use Tirian\RouteExtensions\Cors;
 use Tirian\Utils\Utils;
 
 class Routing
@@ -63,8 +64,8 @@ class Routing
                 "path" => $path,
                 "type" => "view",
                 "target" => $file,
-                "keys" => function () use ($file) {
-                    return RouteBlock::Load($file)->Keys();
+                "block" => function () use ($file) {
+                    return RouteBlock::Load($file);
                 },
                 "handler" => function () use ($path, $file) {
                     self::HandleView($path, $file);
@@ -83,8 +84,8 @@ class Routing
                 "path" => $path,
                 "type" => "content",
                 "target" => $page["file"],
-                "keys" => function () use ($view) {
-                    return RouteBlock::Load(Content::ViewFile($view))->Keys();
+                "block" => function () use ($view) {
+                    return RouteBlock::Load(Content::ViewFile($view));
                 },
                 "handler" => function () use ($path, $view) {
                     self::HandleContent($path, $view);
@@ -101,8 +102,8 @@ class Routing
                 "path" => $path,
                 "type" => "api",
                 "target" => $file,
-                "keys" => function () use ($file) {
-                    return RouteBlock::Load($file)->Keys();
+                "block" => function () use ($file) {
+                    return RouteBlock::Load($file);
                 },
                 "handler" => function () use ($path, $file) {
                     self::HandleApi($path, $file);
@@ -129,8 +130,8 @@ class Routing
                     "path" => $path,
                     "type" => "data",
                     "target" => $class . "::" . $method->getName(),
-                    "keys" => function () use ($attr, $class, $method) {
-                        return RouteBlock::FromArray($attr->route, $class . "::" . $method->getName())->Keys();
+                    "block" => function () use ($attr, $class, $method) {
+                        return RouteBlock::FromArray($attr->route, $class . "::" . $method->getName());
                     },
                     "handler" => function () use ($path, $class, $method, $attr) {
                         self::HandleData($path, $class, $method, $attr);
@@ -147,8 +148,8 @@ class Routing
                 "path" => $path,
                 "type" => "plugin",
                 "target" => $added[3],
-                "keys" => function () {
-                    return [];
+                "block" => function () {
+                    return new RouteBlock();
                 },
                 "handler" => function () use ($path, $callable) {
                     self::$path = $path;
@@ -176,6 +177,7 @@ class Routing
 
         $router = new Router();
         $router->setBasePath("");
+        $method = $_SERVER['REQUEST_METHOD'] ?? "GET";
 
         foreach (self::Collect() as $route) {
             $handler = $route["handler"];
@@ -184,8 +186,17 @@ class Routing
             // bramus passes {id} values in order, Routing::$arguments has them by name
             preg_match_all('/\{(\w+)\}/', $path, $found);
             $names = $found[1];
+            // on its own bramus lets a {id} run on past slashes
+            $pattern = preg_replace('/\{\w+\}/', '([^/]+)', $path);
 
-            $router->match($route["method"], $path, function (...$values) use ($handler, $names) {
+            if ($method == "OPTIONS") {
+                $router->match("OPTIONS", $pattern, function () use ($route) {
+                    self::HandlePreflight($route);
+                });
+                continue;
+            }
+
+            $router->match($route["method"], $pattern, function (...$values) use ($handler, $names) {
                 self::$arguments = array_combine($names, $values);
                 self::$routingTiming->Finish();
                 $handler();
@@ -198,6 +209,22 @@ class Routing
         });
 
         $router->run();
+    }
+
+    // browsers ask with OPTIONS before some cross site requests, only routes with cors say yes
+    static function HandlePreflight($route)
+    {
+        self::$routingTiming->Finish();
+        self::$path = $route["path"];
+
+        foreach ($route["block"]()->entries as $entry) {
+            if ($entry[0] == "cors") {
+                (new Cors())->Before($entry[1]);
+                http_response_code(204);
+                return;
+            }
+        }
+        http_response_code(405);
     }
 
     // json bodies end up in $_POST and $_REQUEST like a form would, multipart is left alone

@@ -10,6 +10,7 @@ abstract class ConfigProvider
 
     static $instances = [];
     static $warnings = [];
+    static $skipped = [];
 
     protected $keys = [];
     protected $pluginOptions = [];
@@ -36,6 +37,29 @@ abstract class ConfigProvider
     static function Has($name)
     {
         return static::Instance()->Knows($name);
+    }
+
+    // for things that can drop out when their keys aren't set, like mail or webhooks
+    // true (and logged) when any is empty, required ones can only be empty in dev
+    static function Skip($what, $names)
+    {
+        $provider = static::Instance();
+        $empty = [];
+        foreach ($names as $name) {
+            if ($provider->IsEmpty($name)) {
+                $empty[] = $name;
+            }
+        }
+        if (count($empty) == 0) {
+            return false;
+        }
+
+        $message = "skipped " . $what . ", not set: " . implode(", ", $empty);
+        if (!isset(self::$skipped[$message])) {
+            self::$skipped[$message] = true;
+            error_log("Tirian: " . $message);
+        }
+        return true;
     }
 
     function Key($name, $type = "string", $required = false, $default = null, $aliases = [], $source = "env", $plugin = null)
@@ -105,6 +129,15 @@ abstract class ConfigProvider
             $this->Warn($result["name"] . " is deprecated, rename it to " . $name);
         }
         return $result["value"];
+    }
+
+    private function IsEmpty($name)
+    {
+        if (in_array($name, $this->Missing()) && FrameworkConfig::IsDev()) {
+            return true;
+        }
+        $value = $this->Value($name);
+        return $value === null || $value === "" || $value === [];
     }
 
     // where a value came from: canonical, alias, default, json or missing
@@ -230,11 +263,40 @@ abstract class ConfigProvider
         error_log("Tirian config: " . $message);
     }
 
+    // required .env keys that aren't set
+    function Missing()
+    {
+        $missing = [];
+        foreach ($this->keys as $name => $key) {
+            if ($key["source"] != "env" || !$key["required"]) {
+                continue;
+            }
+            try {
+                $result = $this->Resolve($key);
+            } catch (RuntimeException $e) {
+                // set, just not valid
+                continue;
+            }
+            if ($result["from"] == "missing") {
+                $missing[] = $name;
+            }
+        }
+        return $missing;
+    }
+
     // returns a list of problems instead of throwing
+    // missing .env keys are fine in dev, Value() still throws once something needs one
     function Validate()
     {
         $problems = [];
+        $allowed = [];
+        if (FrameworkConfig::IsDev()) {
+            $allowed = $this->Missing();
+        }
         foreach ($this->keys as $name => $key) {
+            if (in_array($name, $allowed)) {
+                continue;
+            }
             try {
                 $this->Value($name);
             } catch (RuntimeException $e) {

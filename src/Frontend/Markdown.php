@@ -12,36 +12,42 @@ use League\CommonMark\MarkdownConverter;
 
 class Markdown
 {
-    private static $converter = null;
+    // with and without heading anchors
+    private static $converters = [];
 
-    // github flavoured, headings get ids so pages can link to sections
-    static function Parse($text)
+    // github flavoured, headings get ids and a # link so pages can link to sections. $anchors false leaves those out
+    static function Parse($text, $anchors = true)
     {
         if ($text === null) {
             return "";
         }
-        return self::Converter()->convert($text)->getContent();
+        return self::Converter($anchors)->convert($text)->getContent();
     }
 
-    private static function Converter()
+    private static function Converter($anchors)
     {
-        if (self::$converter !== null) {
-            return self::$converter;
+        if (isset(self::$converters[(int)$anchors])) {
+            return self::$converters[(int)$anchors];
         }
 
-        $environment = new Environment([
+        $config = [
             "html_input" => "allow",
             "allow_unsafe_links" => false,
-            "heading_permalink" => [
+        ];
+        if ($anchors) {
+            $config["heading_permalink"] = [
                 "symbol" => "#",
                 "id_prefix" => "",
                 "fragment_prefix" => "",
                 "insert" => "after",
-            ],
-        ]);
+            ];
+        }
+        $environment = new Environment($config);
         $environment->addExtension(new CommonMarkCoreExtension());
         $environment->addExtension(new GithubFlavoredMarkdownExtension());
-        $environment->addExtension(new HeadingPermalinkExtension());
+        if ($anchors) {
+            $environment->addExtension(new HeadingPermalinkExtension());
+        }
 
         // links to other content files become their page urls, so they survive moving the docs to another prefix
         $environment->addEventListener(DocumentParsedEvent::class, function (DocumentParsedEvent $event) {
@@ -61,7 +67,7 @@ class Markdown
             }
         });
 
-        self::$converter = new MarkdownConverter($environment);
-        return self::$converter;
+        self::$converters[(int)$anchors] = new MarkdownConverter($environment);
+        return self::$converters[(int)$anchors];
     }
 }

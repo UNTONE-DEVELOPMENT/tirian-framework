@@ -135,6 +135,10 @@ class Media extends Plugin
 
     private static function FetchHashes($hashes)
     {
+        if (FrameworkConfig::Skip("media", ["MEDIA_URL"])) {
+            return [];
+        }
+
         $placeholders = implode(", ", array_fill(0, count($hashes), "?"));
         $rows = Connection::execSelect("SELECT Tirian_Media.*,
                 Tirian_Media_Sizes.Width AS SizeWidth, Tirian_Media_Sizes.Height AS SizeHeight,
@@ -372,20 +376,22 @@ class Media extends Plugin
         }
     }
 
-    // hashes whose image looks close to this one's, for "already uploaded this?" hints
+    // hash => distance for images that look close to this one, closest first, for "already uploaded this?" hints
     // distance is how many of the 64 bits can differ
+    // finds nothing until the processor is done with the file, see Processing in GetHashes
     static function Similar($hash, $distance = 10)
     {
         // compared in sql, 64 bit unsigned doesn't survive php
-        $rows = Connection::execSelect("SELECT Other.Hash FROM Tirian_Media AS This
+        $rows = Connection::execSelect("SELECT Other.Hash, BIT_COUNT(This.PerceptualHash ^ Other.PerceptualHash) AS Distance FROM Tirian_Media AS This
             JOIN Tirian_Media AS Other ON Other.Hash != This.Hash AND Other.PerceptualHash IS NOT NULL
             WHERE This.Hash = ? AND This.PerceptualHash IS NOT NULL
-                AND BIT_COUNT(This.PerceptualHash ^ Other.PerceptualHash) <= ?",
+                AND BIT_COUNT(This.PerceptualHash ^ Other.PerceptualHash) <= ?
+            ORDER BY Distance ASC",
             "si", [$hash, $distance]);
 
         $hashes = [];
         foreach ($rows as $row) {
-            $hashes[] = $row["Hash"];
+            $hashes[$row["Hash"]] = (int)$row["Distance"];
         }
         return $hashes;
     }

@@ -6,6 +6,7 @@ use RuntimeException;
 use Tirian\Internals\RateLimitStore;
 use Tirian\Routing;
 use Tirian\RouteExtension;
+use Tirian\Utils\Utils;
 use Tirian\ViewStop;
 
 class RateLimit extends RouteExtension
@@ -30,8 +31,7 @@ class RateLimit extends RouteExtension
             $bucket = $args[2];
         }
 
-        $ip = $_SERVER['REMOTE_ADDR'] ?? "unknown";
-        $result = RateLimitStore::Hit($bucket . ":" . $ip, $seconds);
+        $result = RateLimitStore::Hit($bucket . ":" . Utils::ClientIP(), $seconds);
 
         if ($result[0] > $count) {
             $retry = max(1, $result[1] - time());

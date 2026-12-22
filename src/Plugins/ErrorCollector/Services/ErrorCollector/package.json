@@ -1,0 +1,9 @@
+{
+    "name": "tirian-error-collector",
+    "private": true,
+    "type": "module",
+    "dependencies": {
+        "tirian-services": "workspace:*",
+        "@jridgewell/trace-mapping": "^0.3.29"
+    }
+}
