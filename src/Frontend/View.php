@@ -2,6 +2,7 @@
 
 namespace Tirian\Frontend;
 
+use Closure;
 use RuntimeException;
 use Tirian\API\Response;
 use Tirian\Debug\DebugPanel;
@@ -10,6 +11,7 @@ use Tirian\Internals\RouteBlock;
 use Tirian\Plugins\ErrorCollector\ErrorCollector;
 use Tirian\Plugins\Session\Session;
 use Tirian\Registries\Layouts;
+use Tirian\Registries\Partials;
 use Tirian\Registries\Views;
 use Tirian\Routing;
 use Tirian\Utils\Utils;
@@ -169,6 +171,20 @@ class View
     static function Layout($name)
     {
         self::$layout = $name;
+    }
+
+    // draws a partial, named arguments go to the function its file returns
+    static function Partial($__name, ...$args)
+    {
+        if (!Partials::Has($__name)) {
+            throw new RuntimeException("Partial '$__name' not found, expected site/Routes/Partials/$__name.php");
+        }
+
+        $partial = self::IncludeFile(Partials::Get($__name));
+        if (!($partial instanceof Closure)) {
+            throw new RuntimeException("Partial '$__name' has to return a function");
+        }
+        return $partial(...$args);
     }
 
     static function Redirect($url, $code = 302)
