@@ -72,6 +72,9 @@ class FrameworkUpdate extends HarmonyCommand
         if ($installCode != 0) {
             throw new RuntimeException("harmony install failed (exit code $installCode), bun.lock doesn't match $newest yet. Fix the problem and run framework:update again");
         }
+        if ($target !== null) {
+            Bun::InstallAfterSwitch();
+        }
         echo "Updated to $newest, commit composer.json, composer.lock, package.json and bun.lock\n";
         return 0;
     }

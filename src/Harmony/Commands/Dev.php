@@ -21,6 +21,7 @@ class Dev extends HarmonyCommand
 
     private $children = [];
     private $stop = false;
+    private $phpStarted = false;
     // vite only reads its entries at startup, so a new view script needs a restart
     private $entries = "";
     private $entriesCheckedAt = 0;
@@ -74,6 +75,7 @@ class Dev extends HarmonyCommand
             $this->entries = $this->ViewEntries();
             $this->StartVite($reloadPort);
             $this->StartServices();
+            echo "Waiting for the first build\n";
 
             $code = $this->Loop($phpPort, $reloadPort);
         } catch (RuntimeException $e) {
@@ -125,7 +127,7 @@ class Dev extends HarmonyCommand
         ];
     }
 
-    // returns the exit code, output is held back until both servers answer
+    // returns the exit code, output is held back until both servers answer or the first build fails
     private function Loop($phpPort, $reloadPort)
     {
         $up = false;
@@ -148,7 +150,7 @@ class Dev extends HarmonyCommand
                 }
             }
 
-            if ($up && microtime(true) - $this->entriesCheckedAt > 1) {
+            if ($printing && microtime(true) - $this->entriesCheckedAt > 1) {
                 $this->entriesCheckedAt = microtime(true);
                 $entries = $this->ViewEntries();
                 if ($entries !== $this->entries) {
@@ -184,6 +186,12 @@ class Dev extends HarmonyCommand
                     echo "Not set in .env: " . implode(", ", $missing) . "\n";
                 }
             }
+            // vite keeps watching after a failed build, so this does too
+            if (!$up && !$printing && $this->PhpStarted() && $this->BuildFailed()) {
+                $printing = true;
+                $this->Flush();
+                echo "The first build failed, waiting for changes\n";
+            }
             // the first build's output is dropped, later rebuilds are printed
             if ($up && !$printing && microtime(true) - $readyAt > 0.5) {
                 $printing = true;
@@ -197,7 +205,7 @@ class Dev extends HarmonyCommand
                     $this->children[$label]["held"] = [];
                 }
             }
-            if (!$up && time() - $started > 60) {
+            if (!$up && !$printing && time() - $started > 60) {
                 $this->Flush();
                 fwrite(STDERR, "Servers did not come up in 60 seconds\n");
                 return 1;
@@ -263,6 +271,16 @@ class Dev extends HarmonyCommand
     {
         foreach ($this->children["php"]["held"] as $line) {
             if (str_contains($line, "started")) {
+                $this->phpStarted = true;
+            }
+        }
+        return $this->phpStarted;
+    }
+
+    private function BuildFailed()
+    {
+        foreach ($this->children["vite"]["held"] as $line) {
+            if (str_contains($line, "Build failed")) {
                 return true;
             }
         }

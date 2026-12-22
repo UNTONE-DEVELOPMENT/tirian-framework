@@ -113,6 +113,25 @@ class Bun
         return Shell::Run($command, Utils::GetRootPath(), $onLine);
     }
 
+    // a checkout has its own node_modules, so linking or unlinking leaves packages missing
+    // bun.lock stays as it is, it belongs to the release
+    static function InstallAfterSwitch()
+    {
+        // never installed, harmony install does all of it later
+        if (!file_exists(Utils::GetRootPath() . "/package.json")) {
+            return;
+        }
+
+        self::Check();
+        echo "bun install --no-save\n";
+        $code = Shell::Run("bun install --no-save", Utils::GetRootPath(), function ($line) {
+            echo "  " . $line . "\n";
+        });
+        if ($code != 0) {
+            throw new RuntimeException("bun install failed (exit code $code), fix the problem and run harmony install");
+        }
+    }
+
     // every resolved config value, for services, which never read .env themselves
     static function Config()
     {
