@@ -119,6 +119,26 @@ export class SearchableDropdown extends HTMLElement {
         }));
     }
 
+    // swaps the list without running the callback, what's selected stays. items need a value field
+    setItems(items) {
+        const value = this.value;
+        const input = this.arrowKeyDirector.input;
+        const query = input.value;
+        const scroll = this.dropdownContent.scrollTop;
+
+        this.items = items;
+        this.arrowKeyDirector.selected = [];
+        this.arrowKeyDirector.Set(items, this.keyname);
+        this.value = value;
+
+        // it can be open and in use
+        if (query !== "") {
+            input.value = query;
+            this.arrowKeyDirector.Search();
+        }
+        this.dropdownContent.scrollTop = scroll;
+    }
+
     // like a select's, for items that have a value field
     get value() {
         if (this.selectedObj === null) {

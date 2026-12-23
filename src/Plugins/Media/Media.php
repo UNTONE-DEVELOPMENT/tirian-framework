@@ -141,8 +141,8 @@ class Media extends Plugin
 
         $placeholders = implode(", ", array_fill(0, count($hashes), "?"));
         $rows = Connection::execSelect("SELECT Tirian_Media.*,
-                Tirian_Media_Sizes.Width AS SizeWidth, Tirian_Media_Sizes.Height AS SizeHeight,
-                Tirian_Media_Sizes.Format AS SizeFormat, Tirian_Media_Sizes.Original AS SizeOriginal,
+                Tirian_Media_Sizes.Width AS Size_Width, Tirian_Media_Sizes.Height AS Size_Height,
+                Tirian_Media_Sizes.Format AS Size_Format, Tirian_Media_Sizes.Original AS Size_Original,
                 EXISTS (
                     SELECT 1 FROM Tirian_Media_Sizes AS Pending
                     WHERE Pending.Hash = Tirian_Media.Hash AND Pending.Ready IN (0, 1)
@@ -169,13 +169,13 @@ class Media extends Plugin
                 ];
             }
 
-            if ($row["SizeFormat"] === null) {
+            if ($row["Size_Format"] === null) {
                 continue;
             }
 
-            $original = $row["SizeOriginal"] == 1;
-            $width = (int)$row["SizeWidth"];
-            $height = (int)$row["SizeHeight"];
+            $original = $row["Size_Original"] == 1;
+            $width = (int)$row["Size_Width"];
+            $height = (int)$row["Size_Height"];
 
             if ($original) {
                 $media[$hash]["Width"] = $width;
@@ -185,9 +185,9 @@ class Media extends Plugin
             $media[$hash]["Sizes"][] = [
                 "Width" => $width,
                 "Height" => $height,
-                "Format" => $row["SizeFormat"],
+                "Format" => $row["Size_Format"],
                 "Original" => $original,
-                "URL" => self::URL($hash, self::FileName($row["SizeFormat"], $width, $height, $original)),
+                "URL" => self::URL($hash, self::FileName($row["Size_Format"], $width, $height, $original)),
             ];
         }
 
@@ -203,7 +203,7 @@ class Media extends Plugin
     }
 
     // swaps hashes in rows for their media, every hash is fetched in one query
-    // MapHashes($items, "Cover", "CoverMedia") sets $item["CoverMedia"] on each row, null when missing
+    // MapHashes($items, "Cover", "Cover_Media") sets $item["Cover_Media"] on each row, null when missing
     static function MapHashes(&$rows, $key, $into)
     {
         $hashes = [];
@@ -406,10 +406,10 @@ class Media extends Plugin
     static function Similar($hash, $distance = 10)
     {
         // compared in sql, 64 bit unsigned doesn't survive php
-        $rows = Connection::execSelect("SELECT Other.Hash, BIT_COUNT(This.PerceptualHash ^ Other.PerceptualHash) AS Distance FROM Tirian_Media AS This
-            JOIN Tirian_Media AS Other ON Other.Hash != This.Hash AND Other.PerceptualHash IS NOT NULL
-            WHERE This.Hash = ? AND This.PerceptualHash IS NOT NULL
-                AND BIT_COUNT(This.PerceptualHash ^ Other.PerceptualHash) <= ?
+        $rows = Connection::execSelect("SELECT Other.Hash, BIT_COUNT(This.Perceptual_Hash ^ Other.Perceptual_Hash) AS Distance FROM Tirian_Media AS This
+            JOIN Tirian_Media AS Other ON Other.Hash != This.Hash AND Other.Perceptual_Hash IS NOT NULL
+            WHERE This.Hash = ? AND This.Perceptual_Hash IS NOT NULL
+                AND BIT_COUNT(This.Perceptual_Hash ^ Other.Perceptual_Hash) <= ?
             ORDER BY Distance ASC",
             "si", [$hash, $distance]);
 
@@ -460,7 +460,7 @@ class Media extends Plugin
     private static function Create($hash, $info, $uploader)
     {
         // INSERT IGNORE in case the same file is being stored twice at the same moment
-        Connection::execOperation("INSERT IGNORE INTO Tirian_Media (Hash, FirstUploader) VALUES (?, ?)",
+        Connection::execOperation("INSERT IGNORE INTO Tirian_Media (Hash, First_Uploader) VALUES (?, ?)",
             "si", [$hash, $uploader]);
 
         if (self::GetOriginal($hash) === null) {

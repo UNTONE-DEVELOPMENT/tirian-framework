@@ -21,7 +21,7 @@ class TirianAdminErrors extends DataController
             return Response::UserError("That status doesn't exist");
         }
 
-        $rows = Connection::execSelect("SELECT * FROM Tirian_Errors WHERE Status = ? ORDER BY LastSeen DESC LIMIT 100", "s", [$status]);
+        $rows = Connection::execSelect("SELECT * FROM Tirian_Errors WHERE Status = ? ORDER BY Last_Seen DESC LIMIT 100", "s", [$status]);
         $errors = [];
         foreach ($rows as $row) {
             $errors[] = $this->Format($row);
@@ -40,14 +40,14 @@ class TirianAdminErrors extends DataController
 
         $error = $this->Format($rows[0]);
         $error["events"] = [];
-        $events = Connection::execSelect("SELECT * FROM Tirian_Error_Events WHERE ErrorID = ? ORDER BY ID DESC LIMIT 50", "i", [$id]);
+        $events = Connection::execSelect("SELECT * FROM Tirian_Error_Events WHERE Error_ID = ? ORDER BY ID DESC LIMIT 50", "i", [$id]);
         foreach ($events as $event) {
             $error["events"][] = [
                 "seen" => (int)$event["Seen"],
                 "url" => $event["URL"],
                 "method" => $event["Method"],
-                "user" => $event["UserID"],
-                "userAgent" => $event["UserAgent"],
+                "user" => $event["User_ID"],
+                "userAgent" => $event["User_Agent"],
                 "trace" => $event["Trace"],
             ];
         }
@@ -76,8 +76,8 @@ class TirianAdminErrors extends DataController
             "file" => $row["File"],
             "line" => (int)$row["Line"],
             "times" => (int)$row["Times"],
-            "firstSeen" => (int)$row["FirstSeen"],
-            "lastSeen" => (int)$row["LastSeen"],
+            "firstSeen" => (int)$row["First_Seen"],
+            "lastSeen" => (int)$row["Last_Seen"],
             "status" => $row["Status"],
         ];
     }

@@ -63,7 +63,7 @@ class TaskRunner
         exec($command);
     }
 
-    // still prints everything, and keeps a copy for System_Task_Runs
+    // still prints everything, and keeps a copy for Tirian_Task_Runs
     private static function RunLocked($name, $task)
     {
         $frequency = $task->frequency;
@@ -74,7 +74,7 @@ class TaskRunner
         $date = date("Y-m-d H:i:s");
 
         Connection::execOperation(
-            "REPLACE INTO System_Tasks (TaskName, Frequency, LastRan, Status) VALUES (?, ?, ?, 'running')",
+            "REPLACE INTO Tirian_Tasks (Task_Name, Frequency, Last_Ran, Status) VALUES (?, ?, ?, 'running')",
             "sis",
             [$name, $frequency, $date]
         );
@@ -119,8 +119,8 @@ class TaskRunner
 
     private static function SaveRun($name, $date)
     {
-        Connection::insert("System_Task_Runs", [
-            "TaskName" => $name,
+        Connection::insert("Tirian_Task_Runs", [
+            "Task_Name" => $name,
             "Started" => $date,
             "Status" => "running",
         ]);
@@ -129,9 +129,9 @@ class TaskRunner
 
     private static function DropOldFailures($name)
     {
-        Connection::execOperation("DELETE FROM System_Task_Runs WHERE TaskName = ? AND ID <= (
+        Connection::execOperation("DELETE FROM Tirian_Task_Runs WHERE Task_Name = ? AND ID <= (
                 SELECT ID FROM (
-                    SELECT ID FROM System_Task_Runs WHERE TaskName = ? ORDER BY ID DESC LIMIT 1 OFFSET " . self::KEEP_FAST_FAILURES . "
+                    SELECT ID FROM Tirian_Task_Runs WHERE Task_Name = ? ORDER BY ID DESC LIMIT 1 OFFSET " . self::KEEP_FAST_FAILURES . "
                 ) AS Oldest
             )", "ss", [$name, $name]);
     }
@@ -148,16 +148,16 @@ class TaskRunner
     {
         self::Status($name, $status);
         if ($run !== null) {
-            Connection::execOperation("UPDATE System_Task_Runs SET Status = ?, Duration = ?, Output = ? WHERE ID = ?",
+            Connection::execOperation("UPDATE Tirian_Task_Runs SET Status = ?, Duration = ?, Output = ? WHERE ID = ?",
                 "sdsi", [$status, microtime(true) - $started, mb_scrub($output, "UTF-8"), $run]);
         }
-        Connection::execOperation("DELETE FROM System_Task_Runs WHERE TaskName = ? AND Started < ?",
+        Connection::execOperation("DELETE FROM Tirian_Task_Runs WHERE Task_Name = ? AND Started < ?",
             "ss", [$name, date("Y-m-d H:i:s", time() - self::KEEP_RUNS_DAYS * 86400)]);
     }
 
     private static function Status($name, $status)
     {
-        Connection::execOperation("UPDATE System_Tasks SET Status = ? WHERE TaskName = ?", "ss", [$status, $name]);
+        Connection::execOperation("UPDATE Tirian_Tasks SET Status = ? WHERE Task_Name = ?", "ss", [$status, $name]);
     }
 
     // tasks the registry knows, name => class
@@ -243,9 +243,9 @@ class TaskRunner
     private static function LastRan()
     {
         $lastRan = [];
-        $rows = Connection::execSimpleSelect("SELECT TaskName, LastRan FROM System_Tasks");
+        $rows = Connection::execSimpleSelect("SELECT Task_Name, Last_Ran FROM Tirian_Tasks");
         foreach ($rows as $row) {
-            $lastRan[$row["TaskName"]] = strtotime($row["LastRan"]);
+            $lastRan[$row["Task_Name"]] = strtotime($row["Last_Ran"]);
         }
         return $lastRan;
     }

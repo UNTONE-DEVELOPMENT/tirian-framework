@@ -79,8 +79,8 @@ class TirianAdmin extends DataController
             return Response::UserError("That task doesn't exist");
         }
 
-        $rows = Connection::execSelect("SELECT ID, Started, Duration, Status FROM System_Task_Runs
-            WHERE TaskName = ? ORDER BY ID DESC LIMIT 50", "s", [$name]);
+        $rows = Connection::execSelect("SELECT ID, Started, Duration, Status FROM Tirian_Task_Runs
+            WHERE Task_Name = ? ORDER BY ID DESC LIMIT 50", "s", [$name]);
 
         $running = TaskRunner::IsRunning($name);
         $runs = [];
@@ -99,7 +99,7 @@ class TirianAdmin extends DataController
     #[API(method: 'POST', path: 'task_output', route: self::ROUTE)]
     function TaskOutput()
     {
-        $rows = Connection::execSelect("SELECT Output FROM System_Task_Runs WHERE ID = ?", "i", [(int)($_POST["id"] ?? 0)]);
+        $rows = Connection::execSelect("SELECT Output FROM Tirian_Task_Runs WHERE ID = ?", "i", [(int)($_POST["id"] ?? 0)]);
         if (count($rows) == 0) {
             return Response::UserError("That run doesn't exist");
         }
@@ -133,12 +133,12 @@ class TirianAdmin extends DataController
     private function TaskRows()
     {
         $saved = [];
-        $rows = Connection::execSimpleSelect("SELECT System_Tasks.TaskName, System_Tasks.LastRan, System_Tasks.Status,
-                (SELECT Duration FROM System_Task_Runs WHERE System_Task_Runs.TaskName = System_Tasks.TaskName
+        $rows = Connection::execSimpleSelect("SELECT Tirian_Tasks.Task_Name, Tirian_Tasks.Last_Ran, Tirian_Tasks.Status,
+                (SELECT Duration FROM Tirian_Task_Runs WHERE Tirian_Task_Runs.Task_Name = Tirian_Tasks.Task_Name
                     ORDER BY ID DESC LIMIT 1) AS Duration
-            FROM System_Tasks");
+            FROM Tirian_Tasks");
         foreach ($rows as $row) {
-            $saved[$row["TaskName"]] = $row;
+            $saved[$row["Task_Name"]] = $row;
         }
 
         $scheduled = TaskRunner::Scheduled();
@@ -155,7 +155,7 @@ class TirianAdmin extends DataController
                 "status" => "never",
             ];
             if (isset($saved[$name])) {
-                $task["lastRan"] = strtotime($saved[$name]["LastRan"]);
+                $task["lastRan"] = strtotime($saved[$name]["Last_Ran"]);
                 // only failures are saved for fast ones, so that's not how long the last run took
                 if (!$fast) {
                     $task["duration"] = $this->Seconds($saved[$name]["Duration"]);

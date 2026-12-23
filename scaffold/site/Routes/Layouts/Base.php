@@ -1,5 +1,6 @@
 <?php
 
+use Tirian\Frontend\Embed;
 use Tirian\Frontend\View;
 
 ?>
@@ -8,7 +9,7 @@ use Tirian\Frontend\View;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>__NAME__</title>
+    <title><?= e(Embed::Title()) ?></title>
     <?php View::EmbedTags(); ?>
     <?php View::Asset(); ?>
 </head>

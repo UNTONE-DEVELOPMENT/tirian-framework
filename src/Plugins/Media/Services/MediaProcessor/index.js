@@ -87,7 +87,7 @@ export default class MediaProcessor extends Service {
         // always overwritten, sharp knows better than the header php read
         if (original.Ready != 10) {
             const perceptualHash = await this.PerceptualHash(file);
-            await db`UPDATE Tirian_Media SET PerceptualHash = CONV(${perceptualHash}, 16, 10) WHERE Hash = ${hash}`;
+            await db`UPDATE Tirian_Media SET Perceptual_Hash = CONV(${perceptualHash}, 16, 10) WHERE Hash = ${hash}`;
         }
 
         const done = await db`SELECT * FROM Tirian_Media_Sizes WHERE Hash = ${hash} AND Ready = 10 AND Original = 0`;

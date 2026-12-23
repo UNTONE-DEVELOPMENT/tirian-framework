@@ -8,8 +8,11 @@ use Tirian\API\Response;
 use Tirian\Debug\DebugPanel;
 use Tirian\Debug\Timings;
 use Tirian\Internals\RouteBlock;
+use Tirian\Permissions;
 use Tirian\Plugins\ErrorCollector\ErrorCollector;
+use Tirian\Plugins\PageRouter\PageRouter;
 use Tirian\Plugins\Session\Session;
+use Tirian\Plugins\Translations\Translations;
 use Tirian\Registries\Layouts;
 use Tirian\Registries\Partials;
 use Tirian\Registries\Views;
@@ -23,13 +26,19 @@ class View
     // route name of the running view: "index", "foo.bar", "example.{id}"
     static $name = "";
     static $layout = null;
+    // the layout that's running, $layout is the one it asked for
+    static $layoutName = "";
+    // set when views share a script, null is the view's own
+    static $script = null;
 
     static function Render($file, $block = null)
     {
         $level = ob_get_level();
         $timing = new Timings("view " . self::$name);
         self::$layout = null;
+        self::$script = null;
         self::$currentContent = "";
+        PageData::Reset();
 
         try {
             if ($block !== null) {
@@ -43,6 +52,9 @@ class View
         }
 
         $timing->Finish();
+        if (PageRouter::IsPartial()) {
+            return PageRouter::Reload();
+        }
         return DebugPanel::Inject($content);
     }
 
@@ -82,6 +94,7 @@ class View
             }
 
             $timing = new Timings("layout " . $name);
+            self::$layoutName = $name;
             ob_start();
             self::IncludeFile(Layouts::Get($name));
             self::$currentContent = ob_get_clean();
@@ -106,7 +119,18 @@ class View
     // renders *404.php (or whatever code) with that status
     static function Status($code)
     {
-        return DebugPanel::Inject(self::StatusPage($code));
+        $level = ob_get_level();
+        try {
+            $content = self::StatusPage($code);
+        } catch (ViewStop $stop) {
+            self::CleanBuffers($level);
+            return $stop->Send();
+        }
+
+        if (PageRouter::IsPartial()) {
+            return PageRouter::Reload();
+        }
+        return DebugPanel::Inject($content);
     }
 
     private static function StatusPage($code)
@@ -116,7 +140,9 @@ class View
             header("Cache-Control: no-store");
         }
         self::$layout = null;
+        self::$script = null;
         self::$currentContent = "";
+        PageData::Reset();
 
         if (Routing::IsApi()) {
             if (!headers_sent()) {
@@ -184,7 +210,10 @@ class View
         if (!($partial instanceof Closure)) {
             throw new RuntimeException("Partial '$__name' has to return a function");
         }
-        return $partial(...$args);
+        $timing = new Timings("partial " . $__name);
+        $result = $partial(...$args);
+        $timing->Finish();
+        return $result;
     }
 
     static function Redirect($url, $code = 302)
@@ -204,6 +233,16 @@ class View
         if ($token != "") {
             echo '<meta name="csrf-token" content="' . e($token) . '">' . "\n";
         }
+
+        // HasPermission from tirian reads this
+        $permissions = Permissions::ForPage();
+        if ($permissions !== null) {
+            self::PageData("tirian-permissions", $permissions);
+        }
+
+        if (Translations::IsEnabled()) {
+            echo Translations::DataTag();
+        }
     }
 
     // mounted by tirian/react or tirian/svelte, D2.Island is the js side
@@ -218,7 +257,7 @@ class View
             $class = ' class="' . e($className) . '"';
         }
         $tag = $type . "-island";
-        echo '<' . $tag . ' island="' . e($name) . '"' . $class . '><script type="application/json">' . json_encode($props, JSON_HEX_TAG) . '</script></' . $tag . '>';
+        echo '<' . $tag . ' island="' . e($name) . '"' . $class . '><script type="application/json">' . PageData::Encode($props) . '</script></' . $tag . '>';
     }
 
     static function ReactIsland($name, $props = [], $className = "")
@@ -231,12 +270,32 @@ class View
         self::Island("svelte", $name, $props, $className);
     }
 
+    // data for the page's js, PageData("key") from tirian reads it
+    static function PageData($key, $data)
+    {
+        echo PageData::Tag($key, $data);
+    }
+
+    // for views that share a script, "Blog" is JS/Views/Blog.js
+    static function Script($name)
+    {
+        self::$script = $name;
+    }
+
+    static function ScriptName()
+    {
+        if (self::$script !== null) {
+            return self::$script;
+        }
+        return self::$name;
+    }
+
     // outputs the bundle tags for a view, the current view when no name is given
     static function Asset($name = null)
     {
-        if ($name === null) {
-            $name = self::$name;
+        if ($name !== null) {
+            self::$script = $name;
         }
-        echo Assets::Tags($name);
+        echo Assets::Tags(self::ScriptName());
     }
 }

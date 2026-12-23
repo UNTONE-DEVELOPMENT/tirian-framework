@@ -4,7 +4,9 @@ namespace Tirian\Plugins\Memcache;
 
 use RuntimeException;
 use Tirian\Config\FrameworkConfig;
+use Tirian\Config\Project;
 use Tirian\Database\Connection;
+use Tirian\Debug\Timings;
 use Tirian\Internals\RateLimitStore;
 use Tirian\Plugin;
 
@@ -18,6 +20,7 @@ class Memcache extends Plugin
     {
         $this->Key("MEMCACHE_HOST", "string", default: "127.0.0.1");
         $this->Key("MEMCACHE_PORT", "int", default: 11211);
+        $this->Key("MEMCACHE_PREFIX", "string", default: "");
 
         if (!class_exists("Memcached") && !class_exists("Memcache")) {
             throw new RuntimeException("Memcache plugin needs the memcached or memcache php extension");
@@ -55,6 +58,31 @@ class Memcache extends Plugin
         return $client->delete(self::Instance()->Prefixed($key));
     }
 
+    // what's cached, or what $callback returns. null isn't cached, and with the plugin off it always runs
+    static function Layer($key, $callback, $seconds = 60)
+    {
+        if (!self::IsEnabled()) {
+            return $callback();
+        }
+
+        $timing = new Timings("cache get");
+        $timing->SetDescription(e($key));
+        $value = self::Get($key);
+        $timing->Finish();
+        if ($value !== false) {
+            return $value;
+        }
+
+        $value = $callback();
+        if ($value !== null) {
+            $timing = new Timings("cache set");
+            $timing->SetDescription(e($key));
+            self::Set($key, $value, $seconds);
+            $timing->Finish();
+        }
+        return $value;
+    }
+
     // fixed window counter, returns [count, resetTimestamp]
     static function RateLimit($key, $seconds)
     {
@@ -87,8 +115,12 @@ class Memcache extends Plugin
 
     function Prefixed($key)
     {
+        $prefix = FrameworkConfig::Get("MEMCACHE_PREFIX");
+        if ($prefix == "") {
+            $prefix = Project::Name();
+        }
         // memcache keys can't have spaces and stop at 250 characters
-        return "tirian_" . sha1($key);
+        return "tirian_" . sha1($prefix . ":" . $key);
     }
 
     // the two extensions order the arguments differently

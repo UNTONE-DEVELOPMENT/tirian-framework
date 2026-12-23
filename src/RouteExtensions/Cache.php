@@ -3,6 +3,7 @@
 namespace Tirian\RouteExtensions;
 
 use RuntimeException;
+use Tirian\Plugins\PageRouter\PageRouter;
 use Tirian\RouteExtension;
 
 class Cache extends RouteExtension
@@ -20,7 +21,12 @@ class Cache extends RouteExtension
     function Before($args)
     {
         $seconds = $args[0];
-        header("Cache-Control: public, max-age=" . $seconds);
+        $visibility = "public";
+        // half a page, a cdn would hand it to everyone
+        if (PageRouter::IsPartial()) {
+            $visibility = "private";
+        }
+        header("Cache-Control: " . $visibility . ", max-age=" . $seconds);
         header("Expires: " . gmdate("D, d M Y H:i:s", time() + $seconds) . " GMT");
     }
 }

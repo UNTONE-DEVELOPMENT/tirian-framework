@@ -3,6 +3,7 @@ import { Overlay } from "./ui/overlay.js";
 import { LoaderOverlay } from "./ui/loader-overlay.js";
 import { deleteFromDB, getFromDB, openDB, putInDB } from "./utils/indexeddb.js";
 import { PushToast } from "./ui/toasts.js";
+import { Timings } from "./utils/timings.js";
 
 const DEFAULT_RETRY_COUNT = 0;
 const DEFAULT_CACHE_TTL = 5; // seconds
@@ -16,6 +17,7 @@ const inFlight = new Map();
 
 const globalHooks = {
     request: [],
+    received: [],
     response: [],
     cacheKey: [],
 };
@@ -42,6 +44,7 @@ export class Requests {
     };
 
     // "request": fn(req), may change req.url, req.body, req.headers
+    // "received": fn(resp), only for looking. runs for every answer, also ones a response hook sends again
     // "response": async fn(resp, ctx), return ctx.Retry(extraData) to send the request again
     // "cacheKey": fn(key, info), return the new key
     static Hook(name, fn) {
@@ -390,7 +393,7 @@ async function sendOnce(req, retries, signal, onProgress) {
  * @param {AbortSignal}           [options.signal]
  * @param {number}                [options.retries]   number of retry attempts on network failure
  * @param {(fraction: number, event: ProgressEvent) => void} [options.onProgress]
- * @param {{request?: Function|Function[], response?: Function|Function[], cacheKey?: Function|Function[]}} [options.hooks]
+ * @param {{request?: Function|Function[], received?: Function|Function[], response?: Function|Function[], cacheKey?: Function|Function[]}} [options.hooks]
  * @param {boolean}               [options.csrf]      set false to skip the X-CSRF-Token header
  */
 async function doRequest(method, url, body = null, options = {}) {
@@ -402,6 +405,7 @@ async function doRequest(method, url, body = null, options = {}) {
     } = options;
 
     showLoader();
+    const timing = new Timings(`${method} ${url}`);
 
     try {
         const req = { method, url, body, headers: new Headers(headers), options };
@@ -435,6 +439,10 @@ async function doRequest(method, url, body = null, options = {}) {
 
             const resp = { status: response.status, text, data, req };
 
+            for (const fn of hooksFor("received", options)) {
+                fn(resp);
+            }
+
             let retryWith = null;
             const ctx = {
                 req,
@@ -458,6 +466,7 @@ async function doRequest(method, url, body = null, options = {}) {
             return handleResponse(resp, isJson);
         }
     } finally {
+        timing.End();
         hideLoader();
     }
 }

@@ -26,7 +26,7 @@ class Cors extends RouteExtension
         if (in_array("*", $args)) {
             header("Access-Control-Allow-Origin: *");
         } else {
-            header("Vary: Origin");
+            header("Vary: Origin", false);
             if (!in_array($origin, $args)) {
                 return;
             }

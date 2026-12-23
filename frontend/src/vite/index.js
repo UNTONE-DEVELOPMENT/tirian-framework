@@ -5,6 +5,8 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { BuildIconFont, IconFontCss, SvgToGlyph } from "./icon-font.js";
+import { pageRouterPlugin } from "./page-router.js";
+import { translationsPlugins } from "./translations.js";
 
 // the package is usually a symlink out of node_modules, so plain imports of
 // vite would resolve from the framework folder. fall back to the site's own copy
@@ -372,6 +374,8 @@ export async function tirian(overrides = {}, modify = null) {
     plugins.push(siteIconsPlugin(root));
 
     plugins.push(islandsPlugin(tirianJson.frontend ?? {}));
+    plugins.push(pageRouterPlugin(root));
+    plugins.push(...await translationsPlugins(root, importFromSite));
 
     // hidden means the js doesn't mention its map
     let sourcemap = false;
@@ -418,6 +422,8 @@ export async function tirian(overrides = {}, modify = null) {
             cssCodeSplit: true,
             rollupOptions: {
                 input,
+                // vite throws the exports of entries away, a page script's View is one
+                preserveEntrySignatures: "exports-only",
                 output: {
                     entryFileNames: "assets/[name]-[hash].js",
                     chunkFileNames: "assets/[name]-[hash].js",

@@ -106,6 +106,16 @@ class Timings implements \JsonSerializable
         return self::$finished;
     }
 
+    // what the dev menu draws, pages and api responses both send this
+    public static function Export()
+    {
+        return [
+            "start" => $_SERVER["REQUEST_TIME_FLOAT"],
+            "finish" => microtime(true),
+            "timings" => self::Get(),
+        ];
+    }
+
     public function jsonSerialize(): mixed
     {
         return [

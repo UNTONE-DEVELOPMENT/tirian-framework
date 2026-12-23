@@ -240,7 +240,11 @@ class Routing
         $router->setBasePath("");
         $method = $_SERVER['REQUEST_METHOD'] ?? "GET";
 
-        foreach (self::Collect() as $route) {
+        $timing = new Timings("routing files");
+        $routes = self::Collect();
+        $timing->Finish();
+
+        foreach ($routes as $route) {
             $handler = $route["handler"];
             $path = $route["path"];
 

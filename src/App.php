@@ -42,11 +42,27 @@ class App
 
         if (FrameworkConfig::IsDev()) {
             Timings::Enable();
+            // everything up to here: composer, .env and config
+            $timing = new Timings("boot");
+            $timing->startTime = $_SERVER["REQUEST_TIME_FLOAT"];
+            $timing->Finish();
         }
 
         $this->problems = FrameworkConfig::Validate();
         if (PHP_SAPI != "cli") {
             $this->CheckConfig();
+        } else {
+            $this->SwitchFramework();
+        }
+    }
+
+    // these run before boot.php enables anything, it can use a plugin the installed framework doesn't have yet
+    private function SwitchFramework()
+    {
+        $command = $_SERVER['argv'][1] ?? "";
+        if (in_array($command, ["framework:link", "framework:unlink", "framework:update"], true)) {
+            $this->Cli();
+            exit(0);
         }
     }
 
@@ -88,6 +104,13 @@ class App
     // plugin options from the call win over tirian.json plugins.<name>
     function Enable($class, $options = [])
     {
+        if (!class_exists($class)) {
+            $hint = "Check the name in <code>boot.php</code>.";
+            if (str_starts_with($class, "Tirian\\")) {
+                $hint = "The installed framework might be too old for it, run <code>./harmony framework:update</code>, or <code>./harmony framework:link</code> to use a local one.";
+            }
+            throw new Problem("Plugin $class doesn't exist", $hint);
+        }
         if (!is_subclass_of($class, Plugin::class)) {
             throw new RuntimeException("$class is not a Tirian plugin, it has to extend Tirian\\Plugin");
         }
@@ -96,6 +119,7 @@ class App
         }
 
         $name = $class::Name();
+        $timing = new Timings("enable " . $name);
         $json = Project::Json("plugins." . $name, []);
         if (!is_array($json)) {
             $json = [];
@@ -106,6 +130,7 @@ class App
         Plugin::$enabled[$class] = $plugin;
         FrameworkConfigProvider::Instance()->SetPluginOptions($name, $merged);
         $plugin->Register();
+        $timing->Finish();
     }
 
     // every file in site/Content/$folder becomes a page under $prefix, rendered by $view (a view like *Document)
@@ -123,7 +148,7 @@ class App
         }
 
         foreach (Plugin::$enabled as $class => $plugin) {
-            $timing = new Timings("plugin " . $class);
+            $timing = new Timings("plugin " . $class::Name());
             $plugin->OnRequest();
             $timing->Finish();
         }

@@ -1,0 +1,72 @@
+@layer tirian {
+    @keyframes page-bar-slide {
+        0% {
+            transform: translateX(-100%);
+        }
+        100% {
+            transform: translateX(400%);
+        }
+    }
+
+    .page-staging {
+        position: absolute !important;
+        box-sizing: border-box !important;
+        width: var(--page-width) !important;
+        height: var(--page-height) !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        max-width: none !important;
+        overflow-x: hidden !important;
+        overflow-y: hidden !important;
+    }
+
+    .page-staging,
+    .page-staging * {
+        visibility: hidden !important;
+        pointer-events: none !important;
+        transition: none !important;
+    }
+
+    .page-slow {
+        opacity: 0.5;
+        transition: opacity 0.3s ease;
+    }
+
+    .page-bar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 3px;
+        z-index: 100000;
+        overflow: hidden;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.2s ease;
+    }
+
+    .page-bar::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 30%;
+        height: 100%;
+        border-radius: 3px;
+        background: var(--t-accent);
+    }
+
+    .page-bar-active {
+        opacity: 1;
+    }
+
+    .page-bar-active::before {
+        animation: page-bar-slide 1.2s ease-in-out infinite;
+    }
+
+    .page-fading::view-transition-group(root),
+    .page-fading::view-transition-old(root),
+    .page-fading::view-transition-new(root) {
+        animation-duration: 75ms;
+    }
+}

@@ -1,4 +1,5 @@
 import { Icons, TirianIcons } from "./icons.js";
+import { SiteLocales } from "./utils/locale.js";
 import { timeAgo, timeAgoApprox, timeAgoLarge } from "./utils/timeago.js";
 
 export class D2 {
@@ -502,7 +503,7 @@ export class D2 {
         return timeAgo(date);
     }
 
-    // uses the visitor's regional format
+    // uses the visitor's regional format, or the site's language with the Translations plugin
     // time: "none", "minutes" or "seconds" - style: "numeric" (22/08/2012) or "short" (22 Aug 2012)
     static TimeFull(time, settings = {}) {
         const date = D2._toDate(time);
@@ -526,7 +527,7 @@ export class D2 {
             options.second = "2-digit";
         }
 
-        return date.toLocaleString(undefined, options);
+        return date.toLocaleString(SiteLocales(), options);
     }
 
     // relative: "3 hours ago" with the full date as tooltip

@@ -38,7 +38,7 @@ class Session extends Plugin
 
         $this->AddRoot(RouteExtensions::class, __DIR__ . "/RouteExtensions", "Tirian\\Plugins\\Session\\RouteExtensions");
         $this->AddRoot(Migrations::class, __DIR__ . "/migrations");
-        Migrations::OwnTables(["System_Sessions"]);
+        Migrations::OwnTables(["Tirian_Sessions"]);
     }
 
     static function LoggedIn()
@@ -53,7 +53,7 @@ class Session extends Plugin
         if ($row === null) {
             return null;
         }
-        return (int)$row["UserID"];
+        return (int)$row["User_ID"];
     }
 
     // logs a user in and makes them the active account, their old key is dropped so it can't be reused
@@ -91,7 +91,7 @@ class Session extends Plugin
 
         $ids = [];
         foreach ($plugin->sessions as $session) {
-            $ids[] = (int)$session["UserID"];
+            $ids[] = (int)$session["User_ID"];
         }
         sort($ids);
         return $ids;
@@ -116,7 +116,7 @@ class Session extends Plugin
         return self::Instance()->Activate($id);
     }
 
-    // everywhere the active user is logged in: ID, IP, UserAgent, Date, LastUsed, Current
+    // everywhere the active user is logged in: ID, IP, User_Agent, Date, Last_Used, Current
     static function Devices()
     {
         $row = self::Instance()->Row();
@@ -125,9 +125,9 @@ class Session extends Plugin
         }
 
         $devices = Connection::execSelect(
-            "SELECT `Key` AS ID, IP, UserAgent, Date, LastUsed FROM System_Sessions WHERE UserID = ? AND Expires > ? ORDER BY LastUsed IS NULL, LastUsed DESC",
+            "SELECT `Key` AS ID, IP, User_Agent, Date, Last_Used FROM Tirian_Sessions WHERE User_ID = ? AND Expires > ? ORDER BY Last_Used IS NULL, Last_Used DESC",
             "is",
-            [(int)$row["UserID"], date("Y-m-d H:i:s")]
+            [(int)$row["User_ID"], date("Y-m-d H:i:s")]
         );
         foreach ($devices as $index => $device) {
             $devices[$index]["Current"] = $device["ID"] == $row["Key"];
@@ -142,7 +142,7 @@ class Session extends Plugin
         if ($row === null || $id === $row["Key"]) {
             return false;
         }
-        Connection::execOperation("DELETE FROM System_Sessions WHERE `Key` = ? AND UserID = ?", "si", [(string)$id, (int)$row["UserID"]]);
+        Connection::execOperation("DELETE FROM Tirian_Sessions WHERE `Key` = ? AND User_ID = ?", "si", [(string)$id, (int)$row["User_ID"]]);
         return true;
     }
 
@@ -261,7 +261,7 @@ class Session extends Plugin
         }
         $placeholders = implode(", ", array_fill(0, count($hashes), "?"));
         $rows = Connection::execSelect(
-            "SELECT `Key`, UserID, Csrf, Expires, LastUsed FROM System_Sessions WHERE `Key` IN ($placeholders) AND Expires > ?",
+            "SELECT `Key`, User_ID, Csrf, Expires, Last_Used FROM Tirian_Sessions WHERE `Key` IN ($placeholders) AND Expires > ?",
             str_repeat("s", count($hashes) + 1),
             array_merge($hashes, [date("Y-m-d H:i:s")])
         );
@@ -270,7 +270,7 @@ class Session extends Plugin
         foreach ($keys as $index => $key) {
             foreach ($rows as $row) {
                 if ($row["Key"] == $hashes[$index]) {
-                    $row["RawKey"] = $key;
+                    $row["Raw_Key"] = $key;
                     $this->sessions[] = $row;
                 }
             }
@@ -338,9 +338,9 @@ class Session extends Plugin
         $now = time();
 
         // every few minutes is enough, this shouldn't write on every request
-        if ($active["LastUsed"] === null || strtotime($active["LastUsed"]) < $now - 300) {
+        if ($active["Last_Used"] === null || strtotime($active["Last_Used"]) < $now - 300) {
             Connection::execOperation(
-                "UPDATE System_Sessions SET LastUsed = ?, IP = ?, UserAgent = ? WHERE `Key` = ?",
+                "UPDATE Tirian_Sessions SET Last_Used = ?, IP = ?, User_Agent = ? WHERE `Key` = ?",
                 "ssss",
                 [date("Y-m-d H:i:s", $now), $this->IP(), $this->UserAgent(), $active["Key"]]
             );
@@ -352,7 +352,7 @@ class Session extends Plugin
         }
         foreach ($this->sessions as $session) {
             Connection::execOperation(
-                "UPDATE System_Sessions SET Expires = ? WHERE `Key` = ?",
+                "UPDATE Tirian_Sessions SET Expires = ? WHERE `Key` = ?",
                 "ss",
                 [date("Y-m-d H:i:s", $expires), $session["Key"]]
             );
@@ -385,7 +385,7 @@ class Session extends Plugin
         // the same account logging in again replaces its old session, so does anyone when there's only one
         $others = [];
         foreach ($this->sessions as $session) {
-            if ($this->MaxAccounts() == 1 || $this->bearer || (int)$session["UserID"] == (int)$id) {
+            if ($this->MaxAccounts() == 1 || $this->bearer || (int)$session["User_ID"] == (int)$id) {
                 $this->DeleteKey($session["Key"]);
                 continue;
             }
@@ -396,24 +396,24 @@ class Session extends Plugin
         $now = date("Y-m-d H:i:s");
         $row = [
             "Key" => hash("sha256", $key),
-            "UserID" => (int)$id,
+            "User_ID" => (int)$id,
             "Csrf" => bin2hex(random_bytes(32)),
             "Date" => $now,
             "Expires" => date("Y-m-d H:i:s", time() + FrameworkConfig::Get("SESSION_LIFETIME")),
-            "LastUsed" => $now,
+            "Last_Used" => $now,
             "IP" => $this->IP(),
-            "UserAgent" => $this->UserAgent(),
+            "User_Agent" => $this->UserAgent(),
         ];
-        Connection::insert("System_Sessions", $row);
+        Connection::insert("Tirian_Sessions", $row);
 
-        $row["RawKey"] = $key;
+        $row["Raw_Key"] = $key;
         $this->sessions = array_merge([$row], $others);
         $this->bearer = false;
         $this->WriteCookie();
 
         // cleaning up now and then is enough
         if (random_int(1, 100) == 1) {
-            Connection::execOperation("DELETE FROM System_Sessions WHERE Expires < ?", "s", [date("Y-m-d H:i:s")]);
+            Connection::execOperation("DELETE FROM Tirian_Sessions WHERE Expires < ?", "s", [date("Y-m-d H:i:s")]);
         }
     }
 
@@ -423,7 +423,7 @@ class Session extends Plugin
             return true;
         }
         foreach ($this->sessions as $session) {
-            if ($id !== null && (int)$session["UserID"] == (int)$id) {
+            if ($id !== null && (int)$session["User_ID"] == (int)$id) {
                 return true;
             }
         }
@@ -437,7 +437,7 @@ class Session extends Plugin
 
         $left = [];
         foreach ($this->sessions as $session) {
-            if ($id === null || (int)$session["UserID"] == (int)$id) {
+            if ($id === null || (int)$session["User_ID"] == (int)$id) {
                 $this->DeleteKey($session["Key"]);
                 continue;
             }
@@ -455,7 +455,7 @@ class Session extends Plugin
         $this->Load();
 
         foreach ($this->sessions as $index => $session) {
-            if ((int)$session["UserID"] != (int)$id) {
+            if ((int)$session["User_ID"] != (int)$id) {
                 continue;
             }
             if ($index == 0) {
@@ -472,7 +472,7 @@ class Session extends Plugin
 
     private function DeleteKey($hash)
     {
-        Connection::execOperation("DELETE FROM System_Sessions WHERE `Key` = ?", "s", [$hash]);
+        Connection::execOperation("DELETE FROM Tirian_Sessions WHERE `Key` = ?", "s", [$hash]);
     }
 
     // every account's key, the active one first
@@ -485,7 +485,7 @@ class Session extends Plugin
 
         $keys = [];
         foreach ($this->sessions as $session) {
-            $keys[] = $session["RawKey"];
+            $keys[] = $session["Raw_Key"];
         }
         $this->SendCookie($this->CookieName(), implode(".", $keys), time() + FrameworkConfig::Get("SESSION_LIFETIME"));
     }

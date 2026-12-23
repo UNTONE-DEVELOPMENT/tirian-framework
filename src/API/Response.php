@@ -112,7 +112,7 @@ class Response
         $data["message"] = $this->message;
         $data["content"] = $this->content;
         if (Timings::Enabled()) {
-            $data["timings"] = Timings::Get();
+            $data["timings"] = Timings::Export();
         }
         return $data;
     }
@@ -147,6 +147,9 @@ class Response
             $data = array_merge($data, $this->Status());
             $data['message'] = $this->message;
             $data['content'] = $this->_pack($this->content);
+            if (Timings::Enabled()) {
+                $data['timings'] = Timings::Export();
+            }
 
             if (!headers_sent()) {
                 header('Content-Encoding: gzip');

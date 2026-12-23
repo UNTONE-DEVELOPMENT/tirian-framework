@@ -41,7 +41,7 @@ class Phinx
                 "seeds" => Utils::GetDatabasePath() . "/Seeds",
             ],
             "environments" => [
-                "default_migration_table" => "System_Phinx",
+                "default_migration_table" => "Tirian_Phinx",
                 "default_environment" => self::ENVIRONMENT,
                 self::ENVIRONMENT => [
                     "adapter" => "mysql",

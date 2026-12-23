@@ -9,6 +9,7 @@ use Tirian\Config\Project;
 class Embed
 {
     static $title = null;
+    static $titleFormat = "{title}";
     static $description = null;
     static $image = null;
     static $bannerImage = null;
@@ -19,6 +20,29 @@ class Embed
     static function SetTitle($title)
     {
         self::$title = $title;
+    }
+
+    // what Title() puts around a page's title, like "{title} - Tirian"
+    static function SetTitleFormat($format)
+    {
+        self::$titleFormat = $format;
+    }
+
+    // for the <title> tag, pages without a title get the site's name
+    static function Title()
+    {
+        if (self::$title === null || self::$title == self::SiteName()) {
+            return self::SiteName();
+        }
+        return str_replace("{title}", self::$title, self::$titleFormat);
+    }
+
+    static function SiteName()
+    {
+        if (self::$siteName !== null) {
+            return self::$siteName;
+        }
+        return Project::Name();
     }
 
     static function SetDescription($description)
@@ -63,11 +87,6 @@ class Embed
 
     static function Tags()
     {
-        $siteName = self::$siteName;
-        if ($siteName === null) {
-            $siteName = Project::Name();
-        }
-
         $url = self::$url;
         if ($url === null) {
             $url = self::Absolute($_SERVER['REQUEST_URI'] ?? "/");
@@ -85,7 +104,7 @@ class Embed
 
         $tags = [];
         $tags[] = ["property", "og:type", self::$type];
-        $tags[] = ["property", "og:site_name", $siteName];
+        $tags[] = ["property", "og:site_name", self::SiteName()];
         $tags[] = ["property", "og:url", $url];
         $tags[] = ["property", "og:title", self::$title];
         $tags[] = ["property", "og:description", self::$description];

@@ -46,6 +46,8 @@ class Connection
             throw new Problem("Could not connect to the database", "Check the <code>DB_</code> values in <code>.env</code> and that MySQL is running.", [$e->getMessage()], $e);
         }
         self::$connection->set_charset("utf8mb4");
+        // numbers stay numbers in queries without values too, like they do with values
+        self::$connection->options(MYSQLI_OPT_INT_AND_FLOAT_NATIVE, 1);
     }
 
     // runs a mysqli call, retries once on a new connection when the server went away
@@ -84,7 +86,10 @@ class Connection
         if (self::$cacheGet === null) {
             return null;
         }
+        $timing = new Timings("cache get");
+        $timing->SetDescription(e($key));
         $hit = call_user_func(self::$cacheGet, $key);
+        $timing->Finish();
         if ($hit === false || $hit === null) {
             return null;
         }
@@ -96,7 +101,10 @@ class Connection
         if (self::$cacheSet === null) {
             return;
         }
+        $timing = new Timings("cache set");
+        $timing->SetDescription(e($key));
         call_user_func(self::$cacheSet, $key, json_encode($rows), $seconds);
+        $timing->Finish();
     }
 
     public static function execSelect($strQuery, $strTypes, $colVariables, $cacheKey = "", $cacheLength = 0): array

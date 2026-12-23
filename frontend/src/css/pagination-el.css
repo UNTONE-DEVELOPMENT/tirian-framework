@@ -1,0 +1,73 @@
+@layer tirian {
+    pagination-el {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+
+        &[hidden] {
+            display: none !important;
+        }
+
+        > div {
+            display: flex;
+
+            > div {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                width: 32px;
+                height: 32px;
+                margin: 0 4px;
+                border-radius: var(--t-radius-small);
+                cursor: pointer;
+
+                &.special {
+                    background: var(--t-border);
+                }
+
+                &.selected {
+                    background: var(--t-accent);
+                    color: var(--t-bg);
+                    font-weight: 800;
+                }
+            }
+
+            button {
+                padding: 0;
+                background: none;
+                border: none;
+                color: inherit;
+                font-family: inherit;
+                font-size: inherit;
+                cursor: pointer;
+            }
+        }
+
+        .pagination-arrow {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            width: 36px;
+            height: 36px;
+            padding: 0;
+
+            i {
+                display: flex;
+                font-size: 24px;
+            }
+        }
+    }
+
+    @media (max-width: 600px) {
+        pagination-el {
+            gap: 4px;
+
+            > div > div {
+                margin: 0 2px;
+            }
+        }
+    }
+}

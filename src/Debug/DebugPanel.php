@@ -4,9 +4,10 @@ namespace Tirian\Debug;
 
 use Tirian\Config\ConfigProvider;
 use Tirian\Config\FrameworkConfig;
+use Tirian\Plugins\Admin\Admin;
 
-// puts timings and config warnings into html pages in dev, anything else is left alone
-// timings are in <script type="application/json" id="tirian-timings"> right before </body>
+// puts what the dev menu shows into html pages in dev, anything else is left alone
+// it's in <script type="application/json" id="tirian-timings"> right before </body>
 class DebugPanel
 {
     static function Inject($html)
@@ -21,10 +22,13 @@ class DebugPanel
         }
 
         Timings::FinishAll();
-        $data = [
-            "timings" => Timings::Get(),
-            "warnings" => $warnings,
-        ];
+        $data = Timings::Export();
+        $data["warnings"] = $warnings;
+        $data["admin"] = null;
+        // after the timings, so checking this isn't one of them
+        if (Admin::IsEnabled() && Admin::CanAccess()) {
+            $data["admin"] = Admin::PATH;
+        }
 
         $json = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_INVALID_UTF8_SUBSTITUTE);
         $extra = '<script type="application/json" id="tirian-timings">' . $json . "</script>\n";

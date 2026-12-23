@@ -59,6 +59,15 @@ export class Overlay {
     }
 }
 
+// the page router is loading another page, whatever was open belonged to this one
+window.addEventListener("tirian:page-leave", () => {
+    for (const overlay of [...Overlay.open]) {
+        if (overlay.overlay.isConnected) {
+            overlay.remove();
+        }
+    }
+});
+
 export class ModalButton {
     text = "";
     callback = () => {};

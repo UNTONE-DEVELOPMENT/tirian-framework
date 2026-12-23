@@ -29,4 +29,9 @@ export const TirianIcons = {
     "video": "tirian-video",
     "audio": "tirian-audio",
     "upload": "tirian-upload",
+    "dev": "tirian-dev",
+    "server": "tirian-server",
+    "computer": "tirian-computer",
+    "warning": "tirian-warning",
+    "admin": "tirian-admin",
 };

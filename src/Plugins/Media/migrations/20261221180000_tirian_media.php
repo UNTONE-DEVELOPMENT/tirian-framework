@@ -13,8 +13,8 @@ final class TirianMedia extends AbstractMigration
         $this->table('Tirian_Media', ['id' => false, 'primary_key' => ['Hash']])
             ->addColumn('Hash', 'char', ['null' => false, 'limit' => 64])
             // 64 bit dhash, near copies land within a few bits, see Media::Similar
-            ->addColumn('PerceptualHash', 'biginteger', ['null' => true, 'default' => null, 'signed' => false])
-            ->addColumn('FirstUploader', 'biginteger', ['null' => true, 'default' => null, 'signed' => false])
+            ->addColumn('Perceptual_Hash', 'biginteger', ['null' => true, 'default' => null, 'signed' => false])
+            ->addColumn('First_Uploader', 'biginteger', ['null' => true, 'default' => null, 'signed' => false])
             ->addColumn('Created', 'timestamp', ['null' => false, 'default' => 'CURRENT_TIMESTAMP'])
             ->create();
 

@@ -4,6 +4,7 @@ namespace Tirian\Frontend;
 
 use RuntimeException;
 use Tirian\DX\Problem;
+use Tirian\Plugins\PageRouter\PageRouter;
 use Tirian\Utils\Utils;
 
 // script and style tags for the vite bundles
@@ -11,6 +12,7 @@ class Assets
 {
     private static $dev = false;
     private static $manifest = null;
+    private static $pages = null;
 
     static function DevPath()
     {
@@ -68,6 +70,44 @@ class Assets
             $html .= self::ReloadTag(self::Dev()["reload"]);
         }
         return $html;
+    }
+
+    // what the page router loads for a view by itself
+    // kind is view (exports a View), styles (only imports css), plain (runs on its own) or none
+    static function PageFiles($name)
+    {
+        $files = ["script" => null, "css" => [], "kind" => "none", "scopes" => []];
+        $view = self::ViewFile((string)$name);
+        $manifest = self::Manifest();
+        if ($view === null || !isset($manifest[$view])) {
+            return $files;
+        }
+
+        $css = [];
+        $preload = [];
+        $seen = [];
+        self::Collect($manifest, $view, $css, $preload, $seen);
+        foreach ($css as $file) {
+            $files["css"][] = "/dist/" . $file;
+        }
+
+        $page = self::Pages()[$view];
+        $files["kind"] = $page["kind"];
+        $files["scopes"] = $page["scopes"];
+        if ($page["kind"] == "view") {
+            $files["script"] = "/dist/" . $manifest[$view]["file"];
+        }
+        return $files;
+    }
+
+    // changes with every build that changed something
+    static function Revision()
+    {
+        $pages = [];
+        if (PageRouter::IsEnabled()) {
+            $pages = self::Pages();
+        }
+        return substr(hash("sha256", json_encode([self::Manifest(), $pages])), 0, 16);
     }
 
     // framework files have a different path on every machine, the entry's name is always the same
@@ -134,7 +174,7 @@ class Assets
         $seen = [];
         foreach ($entries as $entry) {
             self::Collect($manifest, $entry, $css, $preload, $seen);
-            $scripts[] = $manifest[$entry]["file"];
+            $scripts[$entry] = $manifest[$entry]["file"];
         }
 
         $html = "";
@@ -147,8 +187,8 @@ class Assets
             }
             $html .= '<link rel="modulepreload" href="' . e("/dist/" . $file) . '">' . "\n";
         }
-        foreach ($scripts as $file) {
-            $html .= self::ModuleTag("/dist/" . $file);
+        foreach ($scripts as $entry => $file) {
+            $html .= self::ModuleTag("/dist/" . $file, str_starts_with($entry, "src/JS/Views/"));
         }
         return $html;
     }
@@ -202,8 +242,28 @@ class Assets
         return $data;
     }
 
-    private static function ModuleTag($src)
+    // written by tirian/vite when the PageRouter plugin is on
+    private static function Pages()
     {
-        return '<script type="module" src="' . e($src) . '"></script>' . "\n";
+        if (self::$pages !== null) {
+            return self::$pages;
+        }
+
+        $file = Utils::GetRootPath() . "/public/dist/.vite/pages.json";
+        if (!file_exists($file)) {
+            throw new Problem("The frontend was built without the page router!", "Restart <code>./harmony dev</code>, or run <code>./harmony build</code> again.");
+        }
+        self::$pages = json_decode(file_get_contents($file), true);
+        return self::$pages;
+    }
+
+    // page-script is how StartTirian finds the view's script
+    private static function ModuleTag($src, $isView = false)
+    {
+        $attributes = "";
+        if ($isView) {
+            $attributes = " page-script";
+        }
+        return '<script type="module" src="' . e($src) . '"' . $attributes . '></script>' . "\n";
     }
 }

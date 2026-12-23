@@ -66,7 +66,20 @@ export function DefineIsland(tag, modules, adapter) {
     const handles = new Map();
 
     class Island extends HTMLElement {
-        async connectedCallback() {
+        connectedCallback() {
+            // left behind on the old page, see page-router/persist.js
+            if (this.hasAttribute("island-copy")) {
+                return;
+            }
+            // the page router waits for this before it shows a page
+            this.islandReady = this.mountIsland();
+        }
+
+        // moveBefore keeps everything running, so there's nothing to do
+        connectedMoveCallback() {
+        }
+
+        async mountIsland() {
             const key = this.getAttribute("island");
             const props = ReadProps(this);
 

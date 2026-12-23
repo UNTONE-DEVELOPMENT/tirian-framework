@@ -4,6 +4,7 @@ namespace Tirian;
 
 use Exception;
 use Tirian\API\Response;
+use Tirian\Plugins\PageRouter\PageRouter;
 
 // thrown to end a request early, caught by View::Render and friends
 class ViewStop extends Exception
@@ -39,6 +40,10 @@ class ViewStop extends Exception
     // sets status and headers, returns the body to echo
     function Send()
     {
+        if ($this->redirect !== null && PageRouter::IsPartial()) {
+            return PageRouter::RedirectTo($this->redirect);
+        }
+
         if (!headers_sent()) {
             http_response_code($this->status);
             if ($this->status >= 400) {

@@ -32,6 +32,9 @@ function installClosing() {
     document.body.appendChild(clickOffLayer);
     clickOffLayer.addEventListener("click", CloseDropdowns);
 
+    // the page router is loading another page, a link in a dropdown shouldn't leave it open
+    window.addEventListener("tirian:page-leave", CloseDropdowns);
+
     // capture, so esc inside a modal closes the dropdown and leaves the modal open
     document.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || opened.size === 0) return;

@@ -1,3 +1,5 @@
+import { SiteLocales } from "./locale.js";
+
 const UNITS = [
     ["year", 365 * 24 * 60 * 60],
     ["month", 30 * 24 * 60 * 60],
@@ -7,23 +9,37 @@ const UNITS = [
     ["second", 1]
 ];
 
-function formatter() {
-    return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+// approx and large in the site's language, only set when the Translations plugin is on
+let translated = null;
+
+export function SetTranslatedTimes(times) {
+    translated = times;
 }
 
-export function timeAgo(date) {
+function formatter() {
+    return new Intl.RelativeTimeFormat(SiteLocales(), { numeric: "auto" });
+}
+
+export function LargestUnit(date) {
     const seconds = Math.round((date.getTime() - Date.now()) / 1000);
     const abs = Math.abs(seconds);
 
     for (const [unit, size] of UNITS) {
         if (abs >= size || unit === "second") {
-            return formatter().format(Math.round(seconds / size), unit);
+            return { unit, value: Math.round(seconds / size) };
         }
     }
-    return "";
+}
+
+export function timeAgo(date) {
+    const { unit, value } = LargestUnit(date);
+    return formatter().format(value, unit);
 }
 
 export function timeAgoApprox(date) {
+    if (translated !== null) {
+        return translated.approx(date);
+    }
     const text = timeAgo(date);
     if (/\d/.test(text) === false) {
         return text;
@@ -33,6 +49,9 @@ export function timeAgoApprox(date) {
 
 // "4 years 2 months ago"
 export function timeAgoLarge(date) {
+    if (translated !== null) {
+        return translated.large(date);
+    }
     let seconds = Math.round((date.getTime() - Date.now()) / 1000);
     const future = seconds > 0;
     seconds = Math.abs(seconds);

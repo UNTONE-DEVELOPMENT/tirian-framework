@@ -1,0 +1,303 @@
+/* not in the tirian layer, a site's own button and p styles would win over all of this */
+.tirian-dev__button {
+    position: fixed;
+    left: 8px;
+    bottom: 8px;
+    z-index: 60000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    padding: 0;
+    background: var(--t-bg-2);
+    border: none;
+    border-radius: 50%;
+    box-shadow: var(--t-shadow);
+    color: var(--t-fg);
+    font-size: 13px;
+    line-height: 1;
+    opacity: 0.6;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+
+    &:hover,
+    &.jsdropdown-button-active {
+        opacity: 1;
+    }
+
+    &.tirian-dev__button-warning {
+        background: #fc0;
+        color: #000;
+        opacity: 1;
+    }
+}
+
+.tirian-dev__menu {
+    color: var(--t-fg);
+    font-family: var(--t-font);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.tirian-dev__item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+    padding: 6px 10px;
+    background: transparent;
+    border: none;
+    border-radius: var(--t-radius-small);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+
+    &:hover {
+        background: var(--t-border);
+    }
+
+    .tirian-dev__detail {
+        margin-left: auto;
+        color: var(--t-fg-dim);
+    }
+}
+
+.tirian-dev__top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+
+    h3 {
+        margin: 0;
+        font-size: 15px;
+    }
+
+    searchable-dropdown {
+        min-width: 0;
+    }
+
+    .dropdown {
+        width: auto;
+        min-width: 0;
+        height: auto;
+        margin: 0;
+        padding: 4px 10px;
+        background: transparent;
+        border: none;
+        border-radius: var(--t-radius-small);
+        color: inherit;
+        font: inherit;
+        font-size: 15px;
+        font-weight: bold;
+        overflow-wrap: anywhere;
+
+        &:hover,
+        &.jsdropdown-button-active {
+            background: var(--t-border);
+        }
+    }
+
+    .tirian-dev__actions {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+
+    .tirian-dev__close {
+        display: flex;
+        margin: 0;
+        padding: 4px;
+        background: transparent;
+        border: none;
+        color: inherit;
+        font-size: 16px;
+        cursor: pointer;
+    }
+}
+
+.tirian-timings {
+    position: fixed;
+    inset: 0;
+    z-index: 999999;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 8px;
+    box-sizing: border-box;
+    color: var(--t-fg);
+    font-family: var(--t-font);
+    font-size: 13px;
+    line-height: 1.5;
+    pointer-events: none;
+
+    h3 {
+        margin: 0;
+        font-size: 15px;
+    }
+
+    .tirian-timings__info,
+    .tirian-timings__panel {
+        box-sizing: border-box;
+        padding: 14px;
+        background: var(--t-bg-2);
+        border-radius: var(--t-radius);
+        box-shadow: var(--t-shadow);
+        pointer-events: all;
+    }
+
+    .tirian-timings__info {
+        display: none;
+        width: 600px;
+        max-width: 100%;
+        min-height: 0;
+        overflow: auto;
+
+        &.active {
+            display: block;
+        }
+
+        pre {
+            margin: 8px 0 0;
+            font-size: 12px;
+        }
+    }
+
+    .tirian-timings__panel {
+        display: flex;
+        flex-direction: column;
+        flex-shrink: 0;
+        gap: 8px;
+        max-height: 60vh;
+    }
+
+    .tirian-timings__minuscule {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        user-select: none;
+
+        input {
+            appearance: auto;
+            width: 14px;
+            height: 14px;
+            margin: 0;
+            accent-color: var(--t-accent);
+            cursor: pointer;
+
+            &::after {
+                display: none;
+            }
+        }
+
+        label {
+            margin: 0;
+            padding: 0;
+            color: var(--t-fg-dim);
+            font-size: 13px;
+            cursor: pointer;
+        }
+    }
+
+    .tirian-timings__list {
+        overflow-y: auto;
+
+        &:not(.show-minuscule) .minuscule {
+            display: none;
+        }
+    }
+
+    .tirian-timings__row {
+        display: grid;
+        grid-template-columns: minmax(80px, 240px) 1fr 70px;
+        align-items: center;
+        gap: 10px;
+        padding: 2px 6px;
+        border-radius: var(--t-radius-small);
+        cursor: pointer;
+
+        &:hover,
+        &.active {
+            background: var(--t-border);
+        }
+    }
+
+    .tirian-timings__name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .tirian-timings__track {
+        position: relative;
+        height: 12px;
+        background: var(--t-bg);
+        border-radius: 6px;
+        overflow: hidden;
+    }
+
+    .tirian-timings__bar {
+        position: absolute;
+        top: 0;
+        min-width: 2px;
+        height: 100%;
+        background: hsl(var(--tirian-timings-hue), 55%, 55%);
+        border-radius: 6px;
+    }
+
+    .tirian-timings__time {
+        color: var(--t-fg-dim);
+        text-align: right;
+    }
+}
+
+.tirian-timings__select {
+    max-width: min(600px, calc(100vw - 16px));
+    font-family: var(--t-font);
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+
+    /* it's on the body while it's open, the panel would cover it */
+    &.jsdropdown-open {
+        z-index: 1000000;
+    }
+}
+
+.tirian-warnings {
+    position: fixed;
+    left: 8px;
+    bottom: 42px;
+    z-index: 60000;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-sizing: border-box;
+    width: 480px;
+    max-width: calc(100vw - 16px);
+    max-height: 60vh;
+    padding: 14px;
+    overflow: auto;
+    background: var(--t-bg-2);
+    border-radius: var(--t-radius);
+    box-shadow: var(--t-shadow);
+    color: var(--t-fg);
+    font-family: var(--t-font);
+    font-size: 13px;
+    line-height: 1.5;
+
+    .tirian-warnings__warning {
+        margin: 0;
+        padding: 6px 10px;
+        background: #fc0;
+        border-radius: var(--t-radius-small);
+        color: #000;
+        overflow-wrap: anywhere;
+    }
+}

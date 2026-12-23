@@ -26,6 +26,11 @@ const tirianIcons = {
     "video": "file-video",
     "audio": "file-audio",
     "upload": "file-up",
+    "dev": "wrench",
+    "server": "server",
+    "computer": "computer",
+    "warning": "triangle-alert",
+    "admin": "shield",
 };
 
 function Version(name) {
