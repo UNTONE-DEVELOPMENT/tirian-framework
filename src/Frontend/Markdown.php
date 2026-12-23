@@ -6,34 +6,41 @@ use League\CommonMark\Environment\Environment;
 use League\CommonMark\Event\DocumentParsedEvent;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Link;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
+use League\CommonMark\Extension\DescriptionList\DescriptionListExtension;
+use League\CommonMark\Extension\Footnote\FootnoteExtension;
 use League\CommonMark\Extension\GithubFlavoredMarkdownExtension;
 use League\CommonMark\Extension\HeadingPermalink\HeadingPermalinkExtension;
 use League\CommonMark\MarkdownConverter;
 
 class Markdown
 {
-    // with and without heading anchors
+    // one for each set of options
     private static $converters = [];
 
     // github flavoured, headings get ids and a # link so pages can link to sections. $anchors false leaves those out
-    static function Parse($text, $anchors = true)
+    // $breaks true makes every new line a <br>. $safe true takes all html out, for text your users wrote
+    static function Parse($text, $anchors = true, $breaks = false, $safe = false)
     {
         if ($text === null) {
             return "";
         }
-        return self::Converter($anchors)->convert($text)->getContent();
+        return self::Converter($anchors, $breaks, $safe)->convert($text)->getContent();
     }
 
-    private static function Converter($anchors)
+    private static function Converter($anchors, $breaks, $safe)
     {
-        if (isset(self::$converters[(int)$anchors])) {
-            return self::$converters[(int)$anchors];
+        $key = (int)$anchors . (int)$breaks . (int)$safe;
+        if (isset(self::$converters[$key])) {
+            return self::$converters[$key];
         }
 
         $config = [
-            "html_input" => "allow",
+            "html_input" => $safe ? "strip" : "allow",
             "allow_unsafe_links" => false,
         ];
+        if ($breaks) {
+            $config["renderer"] = ["soft_break" => "<br>\n"];
+        }
         if ($anchors) {
             $config["heading_permalink"] = [
                 "symbol" => "#",
@@ -45,6 +52,8 @@ class Markdown
         $environment = new Environment($config);
         $environment->addExtension(new CommonMarkCoreExtension());
         $environment->addExtension(new GithubFlavoredMarkdownExtension());
+        $environment->addExtension(new DescriptionListExtension());
+        $environment->addExtension(new FootnoteExtension());
         if ($anchors) {
             $environment->addExtension(new HeadingPermalinkExtension());
         }
@@ -67,7 +76,7 @@ class Markdown
             }
         });
 
-        self::$converters[(int)$anchors] = new MarkdownConverter($environment);
-        return self::$converters[(int)$anchors];
+        self::$converters[$key] = new MarkdownConverter($environment);
+        return self::$converters[$key];
     }
 }

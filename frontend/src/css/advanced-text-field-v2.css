@@ -1,0 +1,25 @@
+/* not in @layer tirian, the editor's own css would win over it */
+advanced-text-field-v2 {
+    display: block;
+    width: 100%;
+}
+
+.toastui-editor-popup-body > div .toastui-editor-tabs {
+    display: none !important;
+}
+.toastui-editor-popup-body > div > *:nth-child(2) {
+    display: block !important;
+}
+.toastui-editor-popup-body > div > *:has(.toastui-editor-file-select-button) {
+    display: none !important;
+}
+
+.toastui-editor-defaultUI-toolbar {
+    flex-wrap: wrap;
+    display: flex;
+}
+
+/* a site's own `button { display: block }` stacks cancel on top of ok */
+.toastui-editor-popup .toastui-editor-button-container button {
+    display: inline-block;
+}

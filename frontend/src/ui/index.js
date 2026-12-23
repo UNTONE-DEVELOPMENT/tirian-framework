@@ -10,3 +10,4 @@ export { EasySelector } from "./easy-selector.js";
 export { Lightbox } from "./lightbox.js";
 export { CropImage, CropStrings } from "./image-cropper.js";
 export { OnPageChange } from "./observer.js";
+export { PickSection, ReportBug, GiveFeedback, FeedbackStrings } from "./feedback.js";

@@ -11,6 +11,7 @@ use Tirian\Harmony\HarmonyCommand;
 use Tirian\Internals\Bun;
 use Tirian\Internals\LocalFramework;
 use Tirian\Internals\Shell;
+use Tirian\Registries\Migrations;
 use Tirian\Registries\Services;
 use Tirian\Utils\Utils;
 
@@ -19,12 +20,40 @@ class Dev extends HarmonyCommand
     public static $description = "php dev server, a vite watch build and every service: dev [port]";
     public static $allowInvalidConfig = true;
 
+    const RED = "31";
+    const GREEN = "32";
+    const YELLOW = "33";
+    const BLUE = "34";
+    const MAGENTA = "35";
+    const CYAN = "36";
+    const GREY = "90";
+
+    // vite says these on every build, only how it went is worth printing
+    const VITE_NOISE = [
+        "vite v",
+        "watching for file changes",
+        "transforming",
+        "rendering chunks",
+        "computing gzip size",
+        "[plugin builtin:vite-reporter]",
+        "(!) Some chunks are larger than",
+        "- Using dynamic import()",
+        "- Use build.rolldownOptions.output.codeSplitting",
+        "- Adjust chunk size limit",
+    ];
+
     private $children = [];
+    private $labelWidth = 0;
     private $stop = false;
     private $phpStarted = false;
+    private $built = false;
+    private $buildFailed = false;
     // vite only reads its entries at startup, so a new view script needs a restart
     private $entries = "";
-    private $entriesCheckedAt = 0;
+    private $filesCheckedAt = 0;
+    private $migrationFiles = "";
+    // versions that were already mentioned
+    private $pending = [];
 
     function Run($params)
     {
@@ -67,19 +96,25 @@ class Dev extends HarmonyCommand
             });
         }
 
+        // prefixes line up with the longest one
+        foreach (array_merge(["tirian", "vite", "php"], array_keys(Services::GetAll())) as $label) {
+            $this->labelWidth = max($this->labelWidth, strlen($label) + 2);
+        }
+
         $code = 0;
         try {
             $router = dirname(Utils::GetFrameworkPath()) . "/bin/router.php";
             $php = "exec " . Shell::PhpBinary() . " -S 127.0.0.1:" . $phpPort . " -t " . escapeshellarg(Utils::GetRootPath() . "/public") . " " . escapeshellarg($router);
-            $this->Start("php", "36", $php, Utils::GetRootPath());
+            $this->Start("php", self::CYAN, $php, Utils::GetRootPath());
             $this->entries = $this->ViewEntries();
+            $this->migrationFiles = $this->MigrationFiles();
+            $this->Say("Waiting for the first build", self::GREY);
             $this->StartVite($reloadPort);
             $this->StartServices();
-            echo "Waiting for the first build\n";
 
             $code = $this->Loop($phpPort, $reloadPort);
         } catch (RuntimeException $e) {
-            fwrite(STDERR, $e->getMessage() . "\n");
+            $this->Say($e->getMessage(), self::RED);
             $code = 1;
         }
 
@@ -123,16 +158,15 @@ class Dev extends HarmonyCommand
             "pipe" => $pipes[1],
             "color" => $color,
             "buffer" => "",
-            "held" => [],
         ];
     }
 
-    // returns the exit code, output is held back until both servers answer or the first build fails
+    // returns the exit code
     private function Loop($phpPort, $reloadPort)
     {
         $up = false;
-        $printing = false;
-        $readyAt = 0;
+        $ready = false;
+        $upAt = 0;
         $started = time();
 
         while (!$this->stop) {
@@ -145,78 +179,133 @@ class Dev extends HarmonyCommand
             if (@stream_select($read, $write, $except, 0, 200000) > 0) {
                 foreach ($this->children as $label => $child) {
                     if (in_array($child["pipe"], $read)) {
-                        $this->Pump($label, $printing);
+                        $this->Pump($label);
                     }
                 }
             }
 
-            if ($printing && microtime(true) - $this->entriesCheckedAt > 1) {
-                $this->entriesCheckedAt = microtime(true);
-                $entries = $this->ViewEntries();
-                if ($entries !== $this->entries) {
-                    $this->entries = $entries;
-                    $this->PrintLine("vite", "view scripts changed, restarting");
-                    $this->RestartVite($reloadPort);
+            if (($ready || $this->buildFailed) && microtime(true) - $this->filesCheckedAt > 1) {
+                $this->filesCheckedAt = microtime(true);
+                $this->CheckEntries($reloadPort);
+                if ($ready) {
+                    $this->CheckMigrationFiles();
                 }
             }
 
             foreach ($this->children as $label => $child) {
                 $status = proc_get_status($child["process"]);
                 if (!$status["running"]) {
-                    $this->Pump($label, $printing);
-                    if (!$printing) {
-                        $this->Flush();
-                    }
-                    fwrite(STDERR, "$label stopped (exit code " . $status["exitcode"] . ")\n");
+                    $this->Pump($label);
+                    $this->Say("$label stopped (exit code " . $status["exitcode"] . ")", self::RED);
                     return 1;
                 }
             }
 
-            // up once php answers and the first build has written the manifest
-            if (!$up && $this->PhpStarted() && $this->IsOpen($reloadPort) && file_exists(Utils::GetRootPath() . "/public/dist/.vite/manifest.json")) {
+            if (!$up && $this->phpStarted && $this->built && $this->IsOpen($reloadPort)) {
                 $up = true;
-                $readyAt = microtime(true);
-                echo $this->PageUrl($phpPort) . "\n";
-                $linked = LocalFramework::Target(Utils::GetRootPath());
-                if ($linked !== null) {
-                    echo "Framework linked to $linked\n";
-                }
-                $missing = FrameworkConfig::Missing();
-                if (count($missing) > 0) {
-                    echo "Not set in .env: " . implode(", ", $missing) . "\n";
-                }
+                $upAt = microtime(true);
+            }
+            // services are still talking at this point, a second later the url ends up below that
+            if ($up && !$ready && microtime(true) - $upAt > 1) {
+                $ready = true;
+                $this->SayReady($phpPort);
             }
             // vite keeps watching after a failed build, so this does too
-            if (!$up && !$printing && $this->PhpStarted() && $this->BuildFailed()) {
-                $printing = true;
-                $this->Flush();
-                echo "The first build failed, waiting for changes\n";
-            }
-            // the first build's output is dropped, later rebuilds are printed
-            if ($up && !$printing && microtime(true) - $readyAt > 0.5) {
-                $printing = true;
-                $this->children["php"]["held"] = [];
-                $this->children["vite"]["held"] = [];
-                // services say useful things while starting, so those are kept
-                foreach ($this->children as $label => $child) {
-                    foreach ($child["held"] as $line) {
-                        $this->PrintLine($label, $line);
-                    }
-                    $this->children[$label]["held"] = [];
-                }
-            }
-            if (!$up && !$printing && time() - $started > 60) {
-                $this->Flush();
-                fwrite(STDERR, "Servers did not come up in 60 seconds\n");
+            if (!$up && !$this->buildFailed && time() - $started > 60) {
+                $this->Say("Servers did not come up in 60 seconds", self::RED);
                 return 1;
             }
         }
         return 0;
     }
 
+    private function SayReady($phpPort)
+    {
+        $linked = LocalFramework::Target(Utils::GetRootPath());
+        if ($linked !== null) {
+            $this->Say("Framework linked to $linked", self::GREY);
+        }
+        $missing = FrameworkConfig::Missing();
+        if (count($missing) > 0) {
+            $this->Say("Not set in .env: " . implode(", ", $missing), self::YELLOW);
+        }
+        if (!$this->CheckPending()) {
+            $this->Say("Could not check for pending migrations, ./harmony db:status says why", self::YELLOW);
+        }
+        $this->Say("Ready at " . $this->PageUrl($phpPort), self::GREEN);
+    }
+
+    private function CheckEntries($reloadPort)
+    {
+        $entries = $this->ViewEntries();
+        if ($entries === $this->entries) {
+            return;
+        }
+        $this->entries = $entries;
+        $this->PrintLine("vite", "View scripts changed, restarting", self::GREY);
+        $this->RestartVite($reloadPort);
+    }
+
+    private function CheckMigrationFiles()
+    {
+        $files = $this->MigrationFiles();
+        if ($files === $this->migrationFiles) {
+            return;
+        }
+        $this->migrationFiles = $files;
+        // fails on a half written file, saving it again checks again
+        $this->CheckPending();
+    }
+
+    // changes when a migration is added or saved
+    private function MigrationFiles()
+    {
+        clearstatcache();
+        $files = [];
+        foreach (Migrations::Folders() as $folder) {
+            if (!is_dir($folder)) {
+                continue;
+            }
+            foreach (scandir($folder) as $file) {
+                if (str_ends_with($file, ".php")) {
+                    $files[] = $folder . "/" . $file . ":" . @filemtime($folder . "/" . $file);
+                }
+            }
+        }
+        return implode(",", $files);
+    }
+
+    // false when db:status failed. its own process, php can't load a migration again after it's edited or renamed
+    private function CheckPending()
+    {
+        if (FrameworkConfig::Get("DB_HOST") == "") {
+            return true;
+        }
+
+        $result = Shell::Capture(escapeshellarg(Shell::PhpBinary()) . " harmony db:status", Utils::GetRootPath());
+        if ($result[0] != 0) {
+            return false;
+        }
+
+        preg_match_all('/^\s*down\s+(\d+)/m', $result[1], $matches);
+        $new = array_diff($matches[1], $this->pending);
+        $this->pending = $matches[1];
+        if (count($new) == 0) {
+            return true;
+        }
+
+        $count = count($this->pending);
+        $text = "$count pending migrations";
+        if ($count == 1) {
+            $text = "1 pending migration";
+        }
+        $this->Say($text . ", run ./harmony db:migrate", self::RED);
+        return true;
+    }
+
     private function StartVite($reloadPort)
     {
-        $this->Start("vite", "35", "exec " . Vite::Command("build --watch"), Vite::Dir(), array_merge(Vite::Env(), ["TIRIAN_RELOAD_PORT" => $reloadPort]));
+        $this->Start("vite", self::MAGENTA, "exec " . Vite::Command("build --watch"), Vite::Dir(), array_merge(Vite::Env(), ["TIRIAN_RELOAD_PORT" => $reloadPort]));
     }
 
     // bun --watch restarts a service when its files change
@@ -230,7 +319,7 @@ class Dev extends HarmonyCommand
         }
         foreach (Services::GetAll() as $name => $folder) {
             $command = Bun::ServiceCommand($name, true);
-            $this->Start($name, "33", $command[0], Utils::GetRootPath(), $command[1]);
+            $this->Start($name, self::YELLOW, $command[0], Utils::GetRootPath(), $command[1]);
         }
     }
 
@@ -266,27 +355,6 @@ class Dev extends HarmonyCommand
         return implode(",", $files);
     }
 
-    // php -S says it started on its first line
-    private function PhpStarted()
-    {
-        foreach ($this->children["php"]["held"] as $line) {
-            if (str_contains($line, "started")) {
-                $this->phpStarted = true;
-            }
-        }
-        return $this->phpStarted;
-    }
-
-    private function BuildFailed()
-    {
-        foreach ($this->children["vite"]["held"] as $line) {
-            if (str_contains($line, "Build failed")) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     // URL from .env when it points at this port, so cookies end up on the host oauth redirects to
     private function PageUrl($port)
     {
@@ -308,7 +376,7 @@ class Dev extends HarmonyCommand
         return true;
     }
 
-    private function Pump($label, $printing)
+    private function Pump($label)
     {
         $chunk = fread($this->children[$label]["pipe"], 65536);
         if ($chunk === false || $chunk === "") {
@@ -320,31 +388,107 @@ class Dev extends HarmonyCommand
         $this->children[$label]["buffer"] = array_pop($lines);
 
         foreach ($lines as $line) {
-            $line = rtrim($line, "\r");
-            if ($printing) {
-                $this->PrintLine($label, $line);
+            $line = rtrim($line);
+            if ($line == "") {
+                continue;
+            }
+            if ($label == "vite") {
+                $this->ViteLine($line);
+            } elseif ($label == "php") {
+                $this->PhpLine($line);
             } else {
-                $this->children[$label]["held"][] = $line;
+                $this->ServiceLine($label, $line);
             }
         }
     }
 
-    // prints what was held back while starting, for when startup fails
-    private function Flush()
+    private function ViteLine($line)
     {
-        foreach ($this->children as $label => $child) {
-            foreach ($child["held"] as $line) {
-                $this->PrintLine($label, $line);
-            }
-            $this->children[$label]["held"] = [];
+        if (str_starts_with($line, "build started")) {
+            $this->buildFailed = false;
+            return;
         }
+        if (preg_match('/^built in (\d+)ms/', $line, $match)) {
+            $time = $match[1] . "ms";
+            if ((int)$match[1] >= 1000) {
+                $time = round((int)$match[1] / 1000, 2) . "s";
+            }
+            $this->built = true;
+            $this->PrintLine("vite", "Built in " . $time, self::GREEN);
+            return;
+        }
+        if (str_starts_with($line, "Build failed")) {
+            $this->buildFailed = true;
+        }
+        // everything up to the next build is the error
+        if ($this->buildFailed) {
+            $this->PrintLine("vite", $line, self::RED);
+            return;
+        }
+
+        foreach (self::VITE_NOISE as $noise) {
+            if (str_starts_with($line, $noise)) {
+                return;
+            }
+        }
+        if (str_ends_with($line, "modules transformed.")) {
+            return;
+        }
+        // the list of built files
+        if (preg_match('/^\S+\s+[\d.,]+ kB/', $line)) {
+            return;
+        }
+        $this->PrintLine("vite", $line);
     }
 
-    private function PrintLine($label, $line)
+    private function PhpLine($line)
     {
-        $color = $this->children[$label]["color"];
-        $prefix = "\033[" . $color . "m[" . $label . "]\033[0m ";
-        echo $prefix . $line . "\n";
+        if (preg_match('/Development Server \(.+\) started$/', $line)) {
+            $this->phpStarted = true;
+            return;
+        }
+        // one of each for every connection
+        if (preg_match('/ (Accepted|Closing)$/', $line)) {
+            return;
+        }
+
+        $line = preg_replace('/^\[\w{3} \w{3} [\d ]\d [\d:]{8} \d{4}\] /', "", $line);
+        $color = null;
+        if (preg_match('/^(PHP )?(Fatal|Parse|Core|Compile|Recoverable fatal) error: /', $line) || preg_match('/ \[5\d\d\]: /', $line)) {
+            $color = self::RED;
+        } elseif (preg_match('/^(PHP )?(Warning|Notice|Deprecated): /', $line) || preg_match('/ \[4\d\d\]: /', $line)) {
+            $color = self::YELLOW;
+        } elseif (preg_match('/ \[[23]\d\d\]: /', $line)) {
+            $color = self::GREY;
+        }
+        $this->PrintLine("php", $line, $color);
+    }
+
+    // Service.Log puts the name in front too, once is enough
+    private function ServiceLine($label, $line)
+    {
+        $line = preg_replace('/^(\033\[[\d;]*m)?\s*\[' . preg_quote($label, "/") . '\]\033\[0m /', "", $line);
+        $this->PrintLine($label, $line);
+    }
+
+    // dev's own lines
+    private function Say($text, $color = null)
+    {
+        $this->Write("tirian", self::BLUE, $text, $color);
+    }
+
+    private function PrintLine($label, $line, $color = null)
+    {
+        $this->Write($label, $this->children[$label]["color"], $line, $color);
+    }
+
+    private function Write($label, $labelColor, $text, $color)
+    {
+        if ($color !== null) {
+            $text = "\033[" . $color . "m" . $text . "\033[0m";
+        }
+        $tag = str_pad("[" . $label . "]", $this->labelWidth, " ", STR_PAD_LEFT);
+        echo "\033[" . $labelColor . "m" . $tag . "\033[0m " . $text . "\n";
     }
 
     private function Shutdown()

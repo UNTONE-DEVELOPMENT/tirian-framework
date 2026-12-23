@@ -29,6 +29,8 @@ class Builder
         if (!file_exists(Utils::GetRootPath() . "/public/dist/.vite/manifest.json")) {
             throw new RuntimeException("Frontend build finished but public/dist/.vite/manifest.json is missing");
         }
+        // goes in public/dist so it's part of the artifact
+        Licences::Write();
     }
 
     // public/dist plus any paths listed in tirian.json "artifact"

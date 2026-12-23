@@ -33,6 +33,7 @@
     ],
     "dependencies": {
         "@floating-ui/dom": "^1.8.1",
+        "@toast-ui/editor": "^3.2.2",
         "@xmldom/xmldom": "^0.9.12",
         "dompurify": "^3.4.2",
         "pathkit-wasm": "^1.0.0",

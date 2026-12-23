@@ -16,11 +16,16 @@ const RESTART_CHECK_MS = 5000;
 
 // php reads this to know the service is alive, see ServiceStatus.php
 const STATUS_FILE = root + "/storage/services/" + name + ".json";
+// php sends messages here, see Services.php
+const SOCKET = root + "/storage/services/" + name + ".sock";
 
 const module = await import(folder + "/index.js");
 if (typeof module.default !== "function") {
     throw new Error("Service " + name + " has to default export a class extending Service");
 }
+
+// the same copy the service imports, a linked framework can have two paths
+const { Messages } = await import(Bun.resolveSync("tirian-services", folder));
 
 const service = new module.default();
 service.name = name;
@@ -39,6 +44,7 @@ async function Stop(code) {
     }
     stopping = true;
     try {
+        await Messages.Close();
         await service.Stop();
         await service.Close();
     } catch (e) {
@@ -135,6 +141,11 @@ try {
     Crash(e);
 }
 await mkdir(root + "/storage/services", { recursive: true });
+try {
+    await Messages.Listen(service, SOCKET);
+} catch (e) {
+    Crash(e);
+}
 await WriteStatus();
 service.Log("Started");
 
