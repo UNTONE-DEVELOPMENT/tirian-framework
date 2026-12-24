@@ -11,7 +11,10 @@ use Tirian\Internals\Shell;
 class NewSite extends HarmonyCommand
 {
     public static $name = "new";
-    public static $description = "create a site: new <folder> [--react] [--svelte] [--framework <path>] [--no-install]";
+    public static $group = "Framework";
+    public static $usage = "<folder>";
+    public static $flags = ["--react", "--svelte", "--framework <path>", "--no-install"];
+    public static $description = "create a site";
     public static $allowInvalidConfig = true;
     // set by the harmony script in the framework folder, used when --framework isn't given
     public static $defaultFramework = "";

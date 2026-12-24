@@ -7,6 +7,7 @@ use Tirian\Maintenance;
 
 class Up extends HarmonyCommand
 {
+    public static $group = "Release";
     public static $description = "turn maintenance mode off";
     public static $allowInvalidConfig = true;
 

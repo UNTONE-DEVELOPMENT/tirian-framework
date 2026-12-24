@@ -17,7 +17,9 @@ use Tirian\Utils\Utils;
 
 class Dev extends HarmonyCommand
 {
-    public static $description = "php dev server, a vite watch build and every service: dev [port]";
+    public static $group = "Development";
+    public static $usage = "[port]";
+    public static $description = "php dev server, a vite watch build and every service";
     public static $allowInvalidConfig = true;
 
     const RED = "31";

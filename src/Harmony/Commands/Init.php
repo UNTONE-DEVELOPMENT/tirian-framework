@@ -7,7 +7,9 @@ use Tirian\Harmony\HarmonyCommand;
 
 class Init extends HarmonyCommand
 {
-    public static $description = "scaffold a site in the current folder, existing files are kept: init [--react] [--svelte] [--framework <path>] [--no-install]";
+    public static $group = "Framework";
+    public static $flags = ["--react", "--svelte", "--framework <path>", "--no-install"];
+    public static $description = "scaffold a site in the current folder, existing files are kept";
     public static $allowInvalidConfig = true;
 
     function Run($params)

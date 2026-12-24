@@ -10,7 +10,9 @@ use Tirian\Registries\Migrations;
 class DbCreate extends HarmonyCommand
 {
     public static $name = "db:create";
-    public static $description = "create an empty migration: db:create <Name>";
+    public static $group = "Database";
+    public static $usage = "<Name>";
+    public static $description = "create an empty migration";
 
     function Run($params)
     {

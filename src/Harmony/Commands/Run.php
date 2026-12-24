@@ -7,7 +7,9 @@ use Tirian\Utils\Utils;
 
 class Run extends HarmonyCommand
 {
-    public static $description = "start the php dev server: run [ip:port]";
+    public static $group = "Development";
+    public static $usage = "[ip:port]";
+    public static $description = "start the php dev server";
 
     function Run($params)
     {

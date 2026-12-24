@@ -8,7 +8,9 @@ use Tirian\Harmony\HarmonyCommand;
 class DeployLog extends HarmonyCommand
 {
     public static $name = "deploy:log";
-    public static $description = "show the deploy log: deploy:log [lines]";
+    public static $group = "Release";
+    public static $usage = "[lines]";
+    public static $description = "show the deploy log";
     public static $allowInvalidConfig = true;
 
     function Run($params)

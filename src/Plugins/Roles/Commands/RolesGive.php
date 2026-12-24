@@ -8,7 +8,9 @@ use Tirian\Plugins\Roles\Roles;
 class RolesGive extends HarmonyCommand
 {
     public static $name = "roles:give";
-    public static $description = "give a user a role: roles:give <user id> <role key>";
+    public static $group = "Users";
+    public static $usage = "<user id> <role key>";
+    public static $description = "give a user a role";
 
     function Run($params)
     {

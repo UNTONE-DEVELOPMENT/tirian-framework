@@ -10,7 +10,9 @@ use Tirian\Internals\TaskRunner;
 class RunTask extends HarmonyCommand
 {
     public static $name = "task";
-    public static $description = "run a task: task <Name>, use dots for folders (Single.PortfolioKeys), no name lists them";
+    public static $group = "Tasks and services";
+    public static $usage = "[Name]";
+    public static $description = "run a task, use dots for folders (Single.PortfolioKeys), no name lists them";
 
     function Run($params)
     {

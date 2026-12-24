@@ -11,6 +11,7 @@ use Tirian\Utils\Utils;
 class EnvMigrate extends HarmonyCommand
 {
     public static $name = "env:migrate";
+    public static $group = "Config";
     public static $description = "rename aliased keys in .env to their canonical names";
     public static $allowInvalidConfig = true;
 

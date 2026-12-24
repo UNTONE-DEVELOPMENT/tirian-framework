@@ -9,6 +9,7 @@ use Tirian\Plugins\Translations\Translations;
 class Compile extends HarmonyCommand
 {
     public static $name = "translations:compile";
+    public static $group = "Translations";
     public static $description = "turn the po files into what the site reads";
     public static $allowInvalidConfig = true;
 

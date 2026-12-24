@@ -18,7 +18,10 @@ use Tirian\Utils\Utils;
 
 class Test extends HarmonyCommand
 {
-    public static $description = "use the site in a real browser: test [flow or task] [--show]";
+    public static $group = "Development";
+    public static $usage = "[flow or task]";
+    public static $flags = ["--show"];
+    public static $description = "use the site in a real browser";
 
     // the harmony dev this started, null when it was already running
     private $dev = null;

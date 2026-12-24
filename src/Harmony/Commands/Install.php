@@ -7,7 +7,9 @@ use Tirian\Internals\Bun;
 
 class Install extends HarmonyCommand
 {
-    public static $description = "write the root package.json and bun install everything: install [--frozen]";
+    public static $group = "Development";
+    public static $flags = ["--frozen"];
+    public static $description = "write the root package.json and bun install everything";
     public static $allowInvalidConfig = true;
 
     function Run($params)

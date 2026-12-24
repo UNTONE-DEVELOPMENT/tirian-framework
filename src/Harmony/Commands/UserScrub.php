@@ -11,7 +11,10 @@ use Tirian\Registries\DataControllers;
 class UserScrub extends HarmonyCommand
 {
     public static $name = "user:scrub";
-    public static $description = "delete everything a user has done, only in dev: user:scrub <user id> [--yes]";
+    public static $group = "Users";
+    public static $usage = "<user id>";
+    public static $flags = ["--yes"];
+    public static $description = "delete everything a user has done, only in dev";
 
     function Run($params)
     {

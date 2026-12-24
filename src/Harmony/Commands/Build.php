@@ -7,7 +7,9 @@ use Tirian\Harmony\HarmonyCommand;
 
 class Build extends HarmonyCommand
 {
-    public static $description = "build the frontend for production: build [--artifact]";
+    public static $group = "Development";
+    public static $flags = ["--artifact"];
+    public static $description = "build the frontend for production";
     public static $allowInvalidConfig = true;
 
     function Run($params)

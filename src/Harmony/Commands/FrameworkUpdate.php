@@ -13,6 +13,7 @@ use Tirian\Utils\Utils;
 class FrameworkUpdate extends HarmonyCommand
 {
     public static $name = "framework:update";
+    public static $group = "Framework";
     public static $description = "update to the newest framework tag, a link stays in place";
     public static $allowInvalidConfig = true;
 

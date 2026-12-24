@@ -11,7 +11,9 @@ use Tirian\Utils\Utils;
 class FrameworkLink extends HarmonyCommand
 {
     public static $name = "framework:link";
-    public static $description = "use a local framework checkout instead of the installed one: framework:link [path, default ../tirian-framework]";
+    public static $group = "Framework";
+    public static $usage = "[path]";
+    public static $description = "use a local framework checkout instead of the installed one, ../tirian-framework by default";
     public static $allowInvalidConfig = true;
 
     function Run($params)

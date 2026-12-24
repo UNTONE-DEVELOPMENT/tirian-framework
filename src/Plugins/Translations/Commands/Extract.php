@@ -11,6 +11,7 @@ use Tirian\Utils\Utils;
 class Extract extends HarmonyCommand
 {
     public static $name = "translations:extract";
+    public static $group = "Translations";
     public static $description = "write messages.pot from every string in php and js";
     public static $allowInvalidConfig = true;
 

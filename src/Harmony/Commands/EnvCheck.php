@@ -14,6 +14,7 @@ use Tirian\Plugin;
 class EnvCheck extends HarmonyCommand
 {
     public static $name = "env:check";
+    public static $group = "Config";
     public static $description = "show every config key, where it comes from and what is wrong";
     public static $allowInvalidConfig = true;
 

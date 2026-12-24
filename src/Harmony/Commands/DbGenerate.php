@@ -8,7 +8,9 @@ use Tirian\Harmony\HarmonyCommand;
 class DbGenerate extends HarmonyCommand
 {
     public static $name = "db:generate";
-    public static $description = "diff the database against database/schema.php and write a migration: db:generate <Name>";
+    public static $group = "Database";
+    public static $usage = "<Name>";
+    public static $description = "diff the database against database/schema.php and write a migration";
 
     function Run($params)
     {

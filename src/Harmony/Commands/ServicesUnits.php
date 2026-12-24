@@ -11,6 +11,7 @@ use Tirian\Utils\Utils;
 class ServicesUnits extends HarmonyCommand
 {
     public static $name = "services:units";
+    public static $group = "Tasks and services";
     public static $description = "print a systemd service for every bun service";
 
     function Run($params)

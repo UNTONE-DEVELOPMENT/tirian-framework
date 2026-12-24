@@ -9,7 +9,10 @@ use Tirian\Plugins\Deploy\Deploy as DeployPlugin;
 
 class Deploy extends HarmonyCommand
 {
-    public static $description = "deploy the newest tag, or the one given: deploy [tag] [--artifact <path>]";
+    public static $group = "Release";
+    public static $usage = "[tag]";
+    public static $flags = ["--artifact <path>"];
+    public static $description = "deploy the newest tag, or the one given";
 
     function Run($params)
     {

@@ -176,7 +176,7 @@ export class TestRun {
 
     // playwright adds a long log, only what was in the way is worth keeping
     #Message(e) {
-        const lines = String(e?.message ?? e).split("\n");
+        const lines = Bun.stripANSI(String(e?.message ?? e)).split("\n");
         const blocked = lines.find((line) => line.includes("intercepts pointer events"));
         if (blocked !== undefined) {
             return "something is in front of it, " + blocked.trim().replace(/^- /, "");

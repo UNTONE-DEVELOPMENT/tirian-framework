@@ -11,6 +11,7 @@ use Tirian\Internals\TaskRunner;
 class CronFast extends HarmonyCommand
 {
     public static $name = "cron:fast";
+    public static $group = "Tasks and services";
     public static $description = "keep running the tasks with a frequency under a minute (see cron:units)";
 
     // still using this much between tasks means something is leaking

@@ -8,6 +8,7 @@ use Tirian\Utils\Utils;
 
 class Routes extends HarmonyCommand
 {
+    public static $group = "Development";
     public static $description = "list all routes and their route block keys";
 
     function Run($params)

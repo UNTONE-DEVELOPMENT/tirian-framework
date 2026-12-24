@@ -9,7 +9,10 @@ use Tirian\Utils\Utils;
 
 class Tag extends HarmonyCommand
 {
-    public static $description = "tag a release, tests it first with TEST_BEFORE_TAG=true: tag <version> [--no-test]";
+    public static $group = "Release";
+    public static $usage = "<version>";
+    public static $flags = ["--no-test"];
+    public static $description = "tag a release, tests it first with TEST_BEFORE_TAG=true";
 
     function Run($params)
     {

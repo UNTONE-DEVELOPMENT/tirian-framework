@@ -7,7 +7,9 @@ use Tirian\Maintenance;
 
 class Down extends HarmonyCommand
 {
-    public static $description = "turn maintenance mode on: down [retry seconds]";
+    public static $group = "Release";
+    public static $usage = "[retry seconds]";
+    public static $description = "turn maintenance mode on";
     public static $allowInvalidConfig = true;
 
     function Run($params)

@@ -9,7 +9,9 @@ use Tirian\Utils\Utils;
 
 class Service extends HarmonyCommand
 {
-    public static $description = "run a bun service: service <Name>, no name lists them";
+    public static $group = "Tasks and services";
+    public static $usage = "[Name]";
+    public static $description = "run a bun service, no name lists them";
 
     function Run($params)
     {

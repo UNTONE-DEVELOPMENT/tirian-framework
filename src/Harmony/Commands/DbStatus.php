@@ -8,6 +8,7 @@ use Tirian\Harmony\HarmonyCommand;
 class DbStatus extends HarmonyCommand
 {
     public static $name = "db:status";
+    public static $group = "Database";
     public static $description = "list migrations and whether they ran";
 
     function Run($params)

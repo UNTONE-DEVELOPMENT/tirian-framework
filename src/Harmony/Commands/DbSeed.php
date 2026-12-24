@@ -8,7 +8,9 @@ use Tirian\Harmony\HarmonyCommand;
 class DbSeed extends HarmonyCommand
 {
     public static $name = "db:seed";
-    public static $description = "run seeders from database/seeds [--seed=<Name>]";
+    public static $group = "Database";
+    public static $flags = ["--seed=<Name>"];
+    public static $description = "run seeders from database/seeds";
 
     function Run($params)
     {

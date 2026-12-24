@@ -11,6 +11,7 @@ use Tirian\Utils\Utils;
 class CronUnits extends HarmonyCommand
 {
     public static $name = "cron:units";
+    public static $group = "Tasks and services";
     public static $description = "print the systemd units that run harmony cron every minute, and cron:fast if the site needs it";
     public static $allowInvalidConfig = true;
 

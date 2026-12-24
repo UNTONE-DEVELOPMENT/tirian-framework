@@ -10,7 +10,9 @@ use Tirian\Harmony\HarmonyCommand;
 class DbMigrate extends HarmonyCommand
 {
     public static $name = "db:migrate";
-    public static $description = "run pending migrations, then sync db views [--target=<version>] [--dry-run]";
+    public static $group = "Database";
+    public static $flags = ["--target=<version>", "--dry-run"];
+    public static $description = "run pending migrations, then sync db views";
 
     function Run($params)
     {

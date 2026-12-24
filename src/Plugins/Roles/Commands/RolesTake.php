@@ -8,7 +8,9 @@ use Tirian\Plugins\Roles\Roles;
 class RolesTake extends HarmonyCommand
 {
     public static $name = "roles:take";
-    public static $description = "take a role from a user: roles:take <user id> <role key>";
+    public static $group = "Users";
+    public static $usage = "<user id> <role key>";
+    public static $description = "take a role from a user";
 
     function Run($params)
     {

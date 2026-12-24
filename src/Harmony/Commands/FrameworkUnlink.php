@@ -12,6 +12,7 @@ use Tirian\Utils\Utils;
 class FrameworkUnlink extends HarmonyCommand
 {
     public static $name = "framework:unlink";
+    public static $group = "Framework";
     public static $description = "go back to the framework version in composer.lock";
     public static $allowInvalidConfig = true;
 

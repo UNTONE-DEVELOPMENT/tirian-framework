@@ -8,6 +8,7 @@ use Tirian\Plugins\Roles\DataControllers\TirianRoles;
 class RolesList extends HarmonyCommand
 {
     public static $name = "roles:list";
+    public static $group = "Users";
     public static $description = "list every role, how many users have it and what it can do";
 
     function Run($params)
