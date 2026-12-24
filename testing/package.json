@@ -1,0 +1,13 @@
+{
+    "name": "tirian-testing",
+    "version": "0.1.0",
+    "description": "browser tests for tirian sites, runs on bun",
+    "private": true,
+    "type": "module",
+    "exports": {
+        ".": "./src/index.js"
+    },
+    "dependencies": {
+        "playwright-core": "^1.65.0"
+    }
+}

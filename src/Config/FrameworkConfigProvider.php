@@ -15,6 +15,14 @@ class FrameworkConfigProvider extends ConfigProvider
         $this->Key("DB_USER", "string", default: "", aliases: ["DATABASE_USERNAME"]);
         $this->Key("DB_PASS", "string", default: "", aliases: ["DATABASE_PASSWORD"]);
         $this->Key("DB_NAME", "string", default: "", aliases: ["DATABASE_NAME"]);
+
+        // harmony test, all optional
+        $this->Key("TEST_URL", "string", default: "");
+        $this->Key("TEST_DB_NAME", "string", default: "");
+        $this->Key("TEST_BROWSER", "string", default: "");
+        $this->Key("TEST_USERS", "list", default: []);
+        $this->Key("TEST_EMPTY", "list", default: []);
+        $this->Key("TEST_BEFORE_TAG", "bool", default: false);
     }
 
     // plugins define keys through here, env keys need the plugin prefix

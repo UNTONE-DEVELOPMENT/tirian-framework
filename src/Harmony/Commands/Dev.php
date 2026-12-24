@@ -232,7 +232,7 @@ class Dev extends HarmonyCommand
         if (!$this->CheckPending()) {
             $this->Say("Could not check for pending migrations, ./harmony db:status says why", self::YELLOW);
         }
-        $this->Say("Ready at " . $this->PageUrl($phpPort), self::GREEN);
+        $this->Say("Ready at " . self::PageUrl($phpPort), self::GREEN);
     }
 
     private function CheckEntries($reloadPort)
@@ -356,7 +356,7 @@ class Dev extends HarmonyCommand
     }
 
     // URL from .env when it points at this port, so cookies end up on the host oauth redirects to
-    private function PageUrl($port)
+    static function PageUrl($port)
     {
         $url = rtrim(FrameworkConfig::Get("URL"), "/");
         $parts = parse_url($url);

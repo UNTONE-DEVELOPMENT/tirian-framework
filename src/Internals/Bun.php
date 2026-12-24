@@ -68,6 +68,13 @@ class Bun
             }
             $workspaces[] = self::Relative($folder);
         }
+
+        // harmony test makes this package.json
+        $tests = Utils::GetSitePath() . "/Tests";
+        if (file_exists($tests . "/package.json")) {
+            $workspaces[] = "vendor/tirian/framework/testing";
+            $workspaces[] = self::Relative($tests);
+        }
         return $workspaces;
     }
 

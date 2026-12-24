@@ -22,6 +22,14 @@ class Environment
         }
 
         self::$fileValues = Dotenv::parse(file_get_contents($file));
+        // the dev server doesn't put real environment variables in $_SERVER, so .env would win from them there
+        if (PHP_SAPI == "cli-server") {
+            foreach (self::$fileValues as $name => $value) {
+                if (getenv($name) !== false) {
+                    $_ENV[$name] = getenv($name);
+                }
+            }
+        }
         Dotenv::createImmutable($root)->safeLoad();
     }
 
