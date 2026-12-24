@@ -124,11 +124,17 @@ class Routing
         foreach (DataControllers::GetAll() as $name => $class) {
             $ref = new ReflectionClass($class);
             $basePath = "/" . Utils::SnakeCase($name);
+            if ($class::$path != "") {
+                $basePath = "/" . trim($class::$path, "/");
+            }
 
             foreach ($ref->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
                 $attrs = $method->getAttributes(API::class);
                 if (empty($attrs)) {
                     continue;
+                }
+                if (strtolower($method->getName()) == "scrubuser") {
+                    throw new RuntimeException("$class::ScrubUser can't be a route, it deletes everything a user has");
                 }
 
                 $attr = $attrs[0]->newInstance();

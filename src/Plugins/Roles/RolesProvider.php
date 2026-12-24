@@ -3,23 +3,15 @@
 namespace Tirian\Plugins\Roles;
 
 use RuntimeException;
-use Tirian\Database\Connection;
 use Tirian\PermissionProvider;
+use Tirian\Plugins\Roles\DataControllers\TirianRoles;
 
 class RolesProvider extends PermissionProvider
 {
     function For($userId)
     {
         // never cached, a ban has to work right away
-        $rows = Connection::execSelect(
-            "SELECT Tirian_Roles.`Key`, Tirian_Roles.Permissions, Tirian_Roles.Blocked_Permissions
-            FROM Tirian_Role_Assignments
-            JOIN Tirian_Roles ON Tirian_Roles.ID = Tirian_Role_Assignments.Role_ID
-            WHERE Tirian_Role_Assignments.User_ID = ?
-            ORDER BY Tirian_Roles.ID",
-            "i",
-            [$userId]
-        );
+        $rows = TirianRoles::PermissionsFor($userId);
 
         $groups = [];
         foreach ($rows as $row) {

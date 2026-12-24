@@ -5,7 +5,7 @@ namespace Tirian\Plugins\WeblateConnector;
 use Tirian\Database\Connection;
 use Tirian\Plugins\Translations\Translations;
 
-// translators to credit, people get there by linking their weblate account (WeblateLinks)
+// translators to credit, people get there by linking their weblate account (TirianWeblateLinks)
 class Translators
 {
     // strings someone needs in a language before they show up for it

@@ -1,16 +1,28 @@
 <?php
 
-namespace Tirian\Plugins\WeblateConnector;
+namespace Tirian\Plugins\WeblateConnector\DataControllers;
 
+use Tirian\API\API;
+use Tirian\API\DataController;
 use Tirian\API\Response;
 use Tirian\Database\Connection;
 use Tirian\Permissions;
 use Tirian\Plugins\Session\Session;
+use Tirian\Plugins\WeblateConnector\WeblateApi;
+use Tirian\Plugins\WeblateConnector\WeblateConnector;
 
+// /api/tirian/weblate/link/...
 // site users linking their weblate account so translators get credited
 // the weblate side of this is in weblate-bridge.js
-class WeblateLinks
+class TirianWeblateLinks extends DataController
 {
+    public static $path = "tirian/weblate/link";
+
+    // called by the page
+    const SITE_ROUTE = ['rateLimit' => [20, 60], 'sameOrigin', 'requireLogin', 'csrf'];
+    // called by the bridge from weblate, the code is what says who this is
+    const BRIDGE_ROUTE = ['cors' => ['*'], 'rateLimit' => [30, 60]];
+
     // how long a link code works for
     private static int $codeMinutes = 10;
 
@@ -22,7 +34,8 @@ class WeblateLinks
     }
 
     // makes the code the settings popup sends to weblate
-    public static function Start(): Response
+    #[API(path: 'start', route: self::SITE_ROUTE)]
+    public function Start(): Response
     {
         if (!Session::LoggedIn()) return new Response(false, "Not logged in");
         // null when the site has no permissions at all
@@ -44,8 +57,11 @@ class WeblateLinks
     }
 
     // who's linking, so the bridge can show both accounts before confirming
-    public static function Info($code): Response
+    #[API(path: 'info', route: self::BRIDGE_ROUTE)]
+    public function Info(): Response
     {
+        $code = $_POST['code'] ?? null;
+
         $userId = self::CodeUser($code);
         if ($userId === null) return new Response(false, self::Expired());
 
@@ -64,8 +80,13 @@ class WeblateLinks
     }
 
     // the bridge sends the user's own weblate token, we only use it to find out who they are
-    public static function Confirm($code, $token, $username): Response
+    #[API(path: 'confirm', route: self::BRIDGE_ROUTE)]
+    public function Confirm(): Response
     {
+        $code = $_POST['code'] ?? null;
+        $token = $_POST['token'] ?? null;
+        $username = $_POST['username'] ?? null;
+
         $userId = self::CodeUser($code);
         if ($userId === null) return new Response(false, self::Expired());
 
@@ -88,7 +109,8 @@ class WeblateLinks
         return new Response(true, "ok", ["Username" => $weblateUsername]);
     }
 
-    public static function Unlink(): Response
+    #[API(path: 'unlink', route: self::SITE_ROUTE)]
+    public function Unlink(): Response
     {
         if (!Session::LoggedIn()) return new Response(false, "Not logged in");
         $userId = Session::UserID();
@@ -96,6 +118,13 @@ class WeblateLinks
         Connection::execOperation("DELETE FROM `Tirian_Weblate_Links` WHERE `User_ID` = ?", "i", [$userId]);
 
         return new Response(true, "ok");
+    }
+
+    // Tirian_Weblate_Contributions goes by weblate username, without the link it isn't theirs anymore
+    public static function ScrubUser($userId): void
+    {
+        Connection::execOperation("DELETE FROM `Tirian_Weblate_Link_Codes` WHERE `User_ID` = ?", "i", [$userId]);
+        Connection::execOperation("DELETE FROM `Tirian_Weblate_Links` WHERE `User_ID` = ?", "i", [$userId]);
     }
 
     private static function Expired(): string

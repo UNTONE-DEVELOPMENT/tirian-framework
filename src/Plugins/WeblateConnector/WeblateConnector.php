@@ -10,7 +10,9 @@ use Tirian\Plugins\PageRouter\PageRouter;
 use Tirian\Plugins\Session\Session;
 use Tirian\Plugins\Translations\Languages;
 use Tirian\Plugins\Translations\Translations;
+use Tirian\Plugins\WeblateConnector\DataControllers\TirianWeblateLinks;
 use Tirian\Registries\Api;
+use Tirian\Registries\DataControllers;
 use Tirian\Registries\Layouts;
 use Tirian\Registries\Migrations;
 use Tirian\Registries\Tasks;
@@ -62,6 +64,7 @@ class WeblateConnector extends Plugin
         $this->AddRoot(Views::class, __DIR__ . "/Views");
         $this->AddRoot(Layouts::class, __DIR__ . "/Layouts");
         $this->AddRoot(Api::class, __DIR__ . "/Api");
+        $this->AddRoot(DataControllers::class, __DIR__ . "/DataControllers", "Tirian\\Plugins\\WeblateConnector\\DataControllers");
         $this->AddRoot(Tasks::class, __DIR__ . "/Tasks", "Tirian\\Plugins\\WeblateConnector\\Tasks");
         Routing::AddRoute("GET", self::BRIDGE_PATH, [self::class, "ServeBridge"]);
         Vite::AddEntry("tirian-translate", "weblate/translate.js");
@@ -166,7 +169,7 @@ class WeblateConnector extends Plugin
     {
         $username = null;
         if (Session::IsEnabled() && Session::MetaToken() != "") {
-            $username = WeblateLinks::Get(Session::UserID());
+            $username = TirianWeblateLinks::Get(Session::UserID());
         }
 
         $name = self::SiteName();

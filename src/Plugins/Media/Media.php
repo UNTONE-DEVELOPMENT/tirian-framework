@@ -6,7 +6,9 @@ use RuntimeException;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Database\Connection;
 use Tirian\Plugin;
+use Tirian\Plugins\Media\DataControllers\TirianMedia;
 use Tirian\Plugins\S3\S3;
+use Tirian\Registries\DataControllers;
 use Tirian\Registries\Migrations;
 use Tirian\Registries\Services;
 use Tirian\Routing;
@@ -45,6 +47,7 @@ class Media extends Plugin
         // the bucket's public url, e.g. https://cdn.example.com/
         $this->Key("MEDIA_URL", "string", required: true);
 
+        $this->AddRoot(DataControllers::class, __DIR__ . "/DataControllers", "Tirian\\Plugins\\Media\\DataControllers");
         $this->AddRoot(Migrations::class, __DIR__ . "/migrations");
         $this->AddRoot(Services::class, __DIR__ . "/Services");
         Migrations::OwnTables(["Tirian_Media", "Tirian_Media_Sizes"]);
@@ -61,11 +64,7 @@ class Media extends Plugin
 
     static function Get($hash)
     {
-        $rows = Connection::execSelect("SELECT * FROM Tirian_Media WHERE Hash = ?", "s", [$hash]);
-        if (count($rows) == 0) {
-            return null;
-        }
-        return $rows[0];
+        return TirianMedia::Get($hash);
     }
 
     static function Folder($hash)
@@ -139,19 +138,7 @@ class Media extends Plugin
             return [];
         }
 
-        $placeholders = implode(", ", array_fill(0, count($hashes), "?"));
-        $rows = Connection::execSelect("SELECT Tirian_Media.*,
-                Tirian_Media_Sizes.Width AS Size_Width, Tirian_Media_Sizes.Height AS Size_Height,
-                Tirian_Media_Sizes.Format AS Size_Format, Tirian_Media_Sizes.Original AS Size_Original,
-                EXISTS (
-                    SELECT 1 FROM Tirian_Media_Sizes AS Pending
-                    WHERE Pending.Hash = Tirian_Media.Hash AND Pending.Ready IN (0, 1)
-                ) AS Processing
-            FROM Tirian_Media
-            LEFT JOIN Tirian_Media_Sizes ON Tirian_Media_Sizes.Hash = Tirian_Media.Hash
-                AND (Tirian_Media_Sizes.Ready = 10 OR Tirian_Media_Sizes.Original = 1)
-            WHERE Tirian_Media.Hash IN ($placeholders)",
-            str_repeat("s", count($hashes)), $hashes);
+        $rows = TirianMedia::WithSizes($hashes);
 
         $media = [];
         foreach ($rows as $row) {
@@ -387,8 +374,7 @@ class Media extends Plugin
         }
         try {
             S3::DeleteFolder(self::Folder($hash));
-            Connection::execOperation("DELETE FROM Tirian_Media_Sizes WHERE Hash = ?", "s", [$hash]);
-            Connection::execOperation("DELETE FROM Tirian_Media WHERE Hash = ?", "s", [$hash]);
+            TirianMedia::Delete($hash);
         } finally {
             self::Unlock($hash);
         }
@@ -405,13 +391,7 @@ class Media extends Plugin
     // finds nothing until the processor is done with the file, see Processing in GetHashes
     static function Similar($hash, $distance = 10)
     {
-        // compared in sql, 64 bit unsigned doesn't survive php
-        $rows = Connection::execSelect("SELECT Other.Hash, BIT_COUNT(This.Perceptual_Hash ^ Other.Perceptual_Hash) AS Distance FROM Tirian_Media AS This
-            JOIN Tirian_Media AS Other ON Other.Hash != This.Hash AND Other.Perceptual_Hash IS NOT NULL
-            WHERE This.Hash = ? AND This.Perceptual_Hash IS NOT NULL
-                AND BIT_COUNT(This.Perceptual_Hash ^ Other.Perceptual_Hash) <= ?
-            ORDER BY Distance ASC",
-            "si", [$hash, $distance]);
+        $rows = TirianMedia::Similar($hash, $distance);
 
         $hashes = [];
         foreach ($rows as $row) {
@@ -459,9 +439,7 @@ class Media extends Plugin
 
     private static function Create($hash, $info, $uploader)
     {
-        // INSERT IGNORE in case the same file is being stored twice at the same moment
-        Connection::execOperation("INSERT IGNORE INTO Tirian_Media (Hash, First_Uploader) VALUES (?, ?)",
-            "si", [$hash, $uploader]);
+        TirianMedia::Create($hash, $uploader);
 
         if (self::GetOriginal($hash) === null) {
             self::AddSize($hash, $info["Extension"], $info["Width"], $info["Height"], true, 0);
@@ -470,11 +448,7 @@ class Media extends Plugin
 
     static function GetOriginal($hash)
     {
-        $rows = Connection::execSelect("SELECT * FROM Tirian_Media_Sizes WHERE Hash = ? AND Original = 1 LIMIT 1", "s", [$hash]);
-        if (count($rows) == 0) {
-            return null;
-        }
-        return $rows[0];
+        return TirianMedia::GetOriginal($hash);
     }
 
     static function AddSize($hash, $format, $width, $height, $original, $ready)
@@ -484,15 +458,14 @@ class Media extends Plugin
             $isOriginal = 1;
         }
 
-        Connection::execOperation("INSERT INTO Tirian_Media_Sizes (Hash, Width, Height, Format, Original, Ready) VALUES (?, ?, ?, ?, ?, ?)",
-            "siisii", [$hash, $width, $height, $format, $isOriginal, $ready]);
+        TirianMedia::AddSize($hash, $format, $width, $height, $isOriginal, $ready);
     }
 
     // asks the processor for any of these sizes the hash doesn't have yet
     static function QueueSizes($hash, $sizes)
     {
         $original = self::GetOriginal($hash);
-        $existing = Connection::execSelect("SELECT * FROM Tirian_Media_Sizes WHERE Hash = ? AND Original = 0", "s", [$hash]);
+        $existing = TirianMedia::GetSizes($hash);
 
         foreach ($sizes as $size) {
             if (!in_array($size["Format"], self::FORMATS)) {

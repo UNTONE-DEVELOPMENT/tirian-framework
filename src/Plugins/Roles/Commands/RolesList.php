@@ -2,8 +2,8 @@
 
 namespace Tirian\Plugins\Roles\Commands;
 
-use Tirian\Database\Connection;
 use Tirian\Harmony\HarmonyCommand;
+use Tirian\Plugins\Roles\DataControllers\TirianRoles;
 
 class RolesList extends HarmonyCommand
 {
@@ -12,12 +12,7 @@ class RolesList extends HarmonyCommand
 
     function Run($params)
     {
-        $roles = Connection::execSimpleSelect(
-            "SELECT `Key`, Name, Permissions, Blocked_Permissions,
-            (SELECT COUNT(*) FROM Tirian_Role_Assignments WHERE Role_ID = Tirian_Roles.ID) AS Users
-            FROM Tirian_Roles ORDER BY ID"
-        );
-
+        $roles = TirianRoles::AllWithPermissions();
         foreach ($roles as $role) {
             echo $role["Key"] . " (" . $role["Name"] . "), users: " . $role["Users"] . "\n";
             echo "  allowed: " . $role["Permissions"] . "\n";

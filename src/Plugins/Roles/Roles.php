@@ -3,9 +3,10 @@
 namespace Tirian\Plugins\Roles;
 
 use RuntimeException;
-use Tirian\Database\Connection;
 use Tirian\Permissions;
 use Tirian\Plugin;
+use Tirian\Plugins\Roles\DataControllers\TirianRoles;
+use Tirian\Registries\DataControllers;
 use Tirian\Registries\HarmonyCommands;
 use Tirian\Registries\Migrations;
 
@@ -15,6 +16,7 @@ class Roles extends Plugin
 {
     function Register()
     {
+        $this->AddRoot(DataControllers::class, __DIR__ . "/DataControllers", "Tirian\\Plugins\\Roles\\DataControllers");
         $this->AddRoot(HarmonyCommands::class, __DIR__ . "/Commands", "Tirian\\Plugins\\Roles\\Commands");
         $this->AddRoot(Migrations::class, __DIR__ . "/migrations");
         Migrations::OwnTables(["Tirian_Roles", "Tirian_Role_Assignments"]);
@@ -26,18 +28,14 @@ class Roles extends Plugin
     static function All()
     {
         self::Instance();
-        return Connection::execSimpleSelect("SELECT ID, `Key`, Name, Short_Name, Colour FROM Tirian_Roles ORDER BY ID");
+        return TirianRoles::All();
     }
 
     // null when there's no role with that key
     static function Get($key)
     {
         self::Instance();
-        $rows = Connection::execSelect("SELECT ID, `Key`, Name, Short_Name, Colour FROM Tirian_Roles WHERE `Key` = ?", "s", [$key]);
-        if (count($rows) == 0) {
-            return null;
-        }
-        return $rows[0];
+        return TirianRoles::Get($key);
     }
 
     // the roles one user has
@@ -59,18 +57,7 @@ class Roles extends Plugin
             $users[$userId] = [];
         }
 
-        $ids = array_keys($users);
-        $placeholders = implode(", ", array_fill(0, count($ids), "?"));
-        $rows = Connection::execSelect(
-            "SELECT Tirian_Role_Assignments.User_ID, Tirian_Roles.ID, Tirian_Roles.`Key`, Tirian_Roles.Name, Tirian_Roles.Short_Name, Tirian_Roles.Colour
-            FROM Tirian_Role_Assignments
-            JOIN Tirian_Roles ON Tirian_Roles.ID = Tirian_Role_Assignments.Role_ID
-            WHERE Tirian_Role_Assignments.User_ID IN ($placeholders)
-            ORDER BY Tirian_Roles.ID",
-            str_repeat("i", count($ids)),
-            $ids
-        );
-
+        $rows = TirianRoles::ForUsers(array_keys($users));
         foreach ($rows as $row) {
             $userId = $row["User_ID"];
             unset($row["User_ID"]);
@@ -82,32 +69,21 @@ class Roles extends Plugin
     static function UserHas($userId, $key)
     {
         self::Instance();
-        $rows = Connection::execSelect(
-            "SELECT Tirian_Roles.ID FROM Tirian_Role_Assignments
-            JOIN Tirian_Roles ON Tirian_Roles.ID = Tirian_Role_Assignments.Role_ID
-            WHERE Tirian_Role_Assignments.User_ID = ? AND Tirian_Roles.`Key` = ?",
-            "is",
-            [$userId, $key]
-        );
-        return count($rows) > 0;
+        return TirianRoles::UserHas($userId, $key);
     }
 
     // nothing here checks who's asking, that's up to the page. fine when they already have it
     static function Give($userId, $key)
     {
         $role = self::RoleToChange($userId, $key);
-        Connection::execOperation(
-            "INSERT INTO Tirian_Role_Assignments (User_ID, Role_ID, Date) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE Role_ID = Role_ID",
-            "iis",
-            [$userId, $role["ID"], date("Y-m-d H:i:s")]
-        );
+        TirianRoles::Give($userId, $role["ID"]);
         Permissions::Forget($userId);
     }
 
     static function Take($userId, $key)
     {
         $role = self::RoleToChange($userId, $key);
-        Connection::execOperation("DELETE FROM Tirian_Role_Assignments WHERE User_ID = ? AND Role_ID = ?", "ii", [$userId, $role["ID"]]);
+        TirianRoles::Take($userId, $role["ID"]);
         Permissions::Forget($userId);
     }
 

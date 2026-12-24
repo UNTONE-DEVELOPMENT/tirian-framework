@@ -5,6 +5,7 @@ namespace Tirian\Plugins\ErrorCollector\DataControllers;
 use Tirian\API\API;
 use Tirian\API\DataController;
 use Tirian\API\Response;
+use Tirian\Database\Connection;
 use Tirian\Plugins\ErrorCollector\ErrorCollector;
 use Tirian\Plugins\Session\RouteExtensions\SameOrigin;
 
@@ -33,6 +34,13 @@ class JSError extends DataController
         ]);
         ErrorCollector::Queue($record);
         return new Response(true);
+    }
+
+    // in here because TirianAdminErrors is only there with the Admin plugin on
+    // the error itself stays, it can still need fixing
+    static function ScrubUser($userId)
+    {
+        Connection::execOperation("UPDATE Tirian_Error_Events SET User_ID = NULL, User_Agent = '' WHERE User_ID = ?", "s", [(string)$userId]);
     }
 
     private function Text($name, $limit)
