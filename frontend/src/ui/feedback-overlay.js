@@ -3,6 +3,7 @@ import { D2 } from "../d2.js";
 import { DoRequest, DoRequestWithFile } from "../requests.js";
 import { Overlay } from "./overlay.js";
 import { LoaderOverlay } from "./loader-overlay.js";
+import { PushToast } from "./toasts.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -394,6 +395,12 @@ export async function BugOverlay(options, texts) {
     let describe, reproduce, expected, screenshot;
 
     async function Submit() {
+        if (describe.value.trim() === "") {
+            PushToast({ theme: "error", content: texts.problemEmpty });
+            describe.focus();
+            return;
+        }
+
         const priority = form.inner.querySelector('input[name="bug-priority"]:checked')?.value ?? "medium";
         const sent = await Send(options.endpoint, {
             problem: describe.value,
@@ -456,10 +463,17 @@ export async function FeedbackOverlay(options, texts) {
     let feedback, stars, screenshot;
 
     async function Submit() {
+        const rating = Number(stars.querySelector("input:checked")?.value ?? 0);
+        if (feedback.value.trim() === "" && rating === 0) {
+            PushToast({ theme: "error", content: texts.feedbackEmpty });
+            feedback.focus();
+            return;
+        }
+
         const priority = form.inner.querySelector('input[name="feedback-priority"]:checked')?.value ?? "medium";
         const sent = await Send(options.endpoint, {
             feedback: feedback.value,
-            rating: Number(stars.querySelector("input:checked")?.value ?? 0),
+            rating,
             priority,
             type: options.section,
             readableType: options.name,

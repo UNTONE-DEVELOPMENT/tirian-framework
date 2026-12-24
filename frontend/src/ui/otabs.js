@@ -20,6 +20,8 @@ function Owner(el) {
     return el.parentElement.closest("[otab-container]");
 }
 
+export { Owner as otabOwner };
+
 // containers living inside a tab, including the tab itself when it is a container too
 function NestedContainers(tab) {
     const nested = Array.from(tab.querySelectorAll("[otab-container]"));

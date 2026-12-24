@@ -23,3 +23,17 @@ advanced-text-field-v2 {
 .toastui-editor-popup .toastui-editor-button-container button {
     display: inline-block;
 }
+
+/* the "more" row is wider than a narrow editor and ran off the screen */
+.toastui-editor-defaultUI .toastui-editor-dropdown-toolbar {
+    flex-wrap: wrap;
+    height: auto;
+    max-width: calc(100% - 20px);
+}
+
+/* the link / image popup hangs off the button and left the screen, centre it on a phone */
+@media (max-width: 600px) {
+    .toastui-editor-defaultUI .toastui-editor-popup {
+        left: 50% !important;
+    }
+}

@@ -58,8 +58,10 @@ export class Dropdown {
 
         this.dropdown = dropdownEl;
         this.buttons = new Set();
+        this.keyButtons = new Set();
         this.isOpen = false;
         this.clickedButton = null;
+        this.openedByKey = false;
         this.bodyClickHandler = null;
         this.originalParent = null;
         this.originalNextSibling = null;
@@ -72,6 +74,7 @@ export class Dropdown {
         }
 
         this.toggle = this.toggle.bind(this);
+        this.onKey = this.onKey.bind(this);
         this.open = this.open.bind(this);
         this.close = this.close.bind(this);
         this.onClick = this.onClick.bind(this);
@@ -97,6 +100,14 @@ export class Dropdown {
         }
         button.setAttribute("jsdr-button-init", "");
         button.addEventListener("click", this.toggle);
+
+        // a div or a link without an href can't be reached with tab by itself
+        if (!button.matches("a[href], button, input, select, textarea, [tabindex]")) {
+            button.tabIndex = 0;
+            button.setAttribute("role", "button");
+            button.addEventListener("keydown", this.onKey);
+            this.keyButtons.add(button);
+        }
     }
 
     // the button that was clicked, or the first visible one when it's opened from js
@@ -221,7 +232,11 @@ export class Dropdown {
         this.dropdown.dispatchEvent(new Event("open"));
 
         this.position().then(() => {
-            const input = this.dropdown.querySelector("input");
+            let input = this.dropdown.querySelector("input");
+            // the dropdown can be somewhere else in the page, tab wouldn't get there from the button
+            if (input === null && this.openedByKey) {
+                input = this.dropdown.querySelector("a[href], button, [tabindex]");
+            }
             if (this.isOpen && focusInput && input !== null) {
                 input.focus({ preventScroll: true });
             }
@@ -232,6 +247,7 @@ export class Dropdown {
         if (!this.isOpen) return;
 
         this.isOpen = false;
+        this.openedByKey = false;
         opened.delete(this);
         this.stopPositioning();
 
@@ -276,6 +292,12 @@ export class Dropdown {
             button.removeAttribute("jsdr-button-init");
         });
         this.buttons.clear();
+        this.keyButtons.forEach((button) => {
+            button.removeEventListener("keydown", this.onKey);
+            button.removeAttribute("tabindex");
+            button.removeAttribute("role");
+        });
+        this.keyButtons.clear();
         this.dropdown.removeEventListener("click", this.onClick);
         this.dropdown.dropdown = null;
     }
@@ -290,6 +312,15 @@ export class Dropdown {
             this.clickedButton = e.currentTarget;
         }
         this.open();
+    }
+
+    onKey(e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        if (e.target !== e.currentTarget) return;
+
+        e.preventDefault();
+        this.openedByKey = true;
+        this.toggle(e);
     }
 
     onClick(e) {

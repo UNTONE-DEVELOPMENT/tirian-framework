@@ -1,0 +1,140 @@
+.translate-page {
+    --translate-split: 50%;
+    /* the same accent as /tirian/admin */
+    --t-accent: #8093ff;
+    --translate-brand: #2f4eff;
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--t-bg);
+    z-index: 10;
+
+    &.dragging {
+        cursor: col-resize;
+        user-select: none;
+
+        iframe {
+            pointer-events: none;
+        }
+    }
+}
+
+.translate-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    background: var(--t-bg-2);
+
+    .translate-bar-title {
+        margin-right: 6px;
+
+        h1 {
+            font-size: 18px;
+            margin: 0;
+            white-space: nowrap;
+        }
+    }
+
+    .button {
+        border: none;
+        background: #2a2a2e;
+
+        &:hover {
+            background: #35353a;
+        }
+    }
+
+    searchable-dropdown {
+        min-width: 220px;
+    }
+
+    .button.active {
+        background: var(--translate-brand);
+        color: #fff;
+    }
+
+    .button p {
+        margin: 0;
+    }
+
+    .translate-path {
+        flex: 1;
+        max-width: 420px;
+
+        input {
+            width: 100%;
+            box-sizing: border-box;
+        }
+    }
+
+    .translate-status {
+        flex: 1;
+        margin: 0;
+        text-align: right;
+        color: var(--t-fg-dim);
+        font-size: 14px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.translate-frames {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: var(--translate-split) 10px 1fr;
+    padding: 0 10px 10px 10px;
+
+    iframe {
+        border: none;
+        border-radius: var(--t-radius);
+        background: var(--t-bg-2);
+    }
+
+    .translate-weblate {
+        width: 100%;
+        height: 100%;
+    }
+
+    .translate-divider {
+        cursor: col-resize;
+        position: relative;
+
+        &::after {
+            content: "";
+            position: absolute;
+            left: 3px;
+            top: 50%;
+            width: 4px;
+            height: 48px;
+            margin-top: -24px;
+            border-radius: 4px;
+            background: var(--t-border);
+        }
+
+        &:hover::after {
+            background: var(--translate-brand);
+        }
+    }
+
+    .translate-site {
+        position: relative;
+        overflow: hidden;
+        min-width: 0;
+
+        iframe {
+            position: absolute;
+            top: 0;
+            left: 0;
+            transform-origin: top left;
+        }
+
+        &.translate-mobile iframe {
+            left: 50%;
+            translate: -50% 0;
+        }
+    }
+}

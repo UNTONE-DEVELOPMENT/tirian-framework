@@ -1,4 +1,6 @@
+import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { translateSourcesPlugin } from "./translate-sources.js";
 
 function SourceFile(file) {
     return fileURLToPath(new URL("../" + file, import.meta.url));
@@ -48,7 +50,7 @@ export async function translationsPlugins(root, importFromSite) {
     if (linguiModule === null) {
         throw new Error("tirian: the Translations plugin is on but lingui is not installed. run: bun add @lingui/core @lingui/message-utils && bun add -d @lingui/vite-plugin @lingui/cli (in frontend)");
     }
-    return [modules, linguiModule.lingui({
+    return [modules, translateSourcesPlugin(path.resolve(root, "..")), linguiModule.lingui({
         // english isn't in any catalog, without this production builds drop it from the js
         macroTransform: { macro: { descriptorFields: "message" } },
         configPath: SourceFile("translations/lingui.config.js"),

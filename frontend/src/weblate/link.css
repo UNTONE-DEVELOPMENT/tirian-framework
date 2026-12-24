@@ -1,0 +1,18 @@
+/* enough to work in any settings popup, a site's own rules win over these */
+@layer tirian {
+    .weblate-link-avatar {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        object-fit: cover;
+    }
+
+    .weblate-link-iframe {
+        display: block;
+        width: 100%;
+        height: min(560px, 60dvh);
+        border: none;
+        border-radius: var(--t-radius);
+        background: var(--t-bg-2);
+    }
+}

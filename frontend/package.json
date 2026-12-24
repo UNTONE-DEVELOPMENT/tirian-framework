@@ -16,6 +16,7 @@
         "./islands": "./src/islands/index.js",
         "./page-router": "./src/page-router/index.js",
         "./translations": "./src/translations/index.js",
+        "./weblate": "./src/weblate/index.js",
         "./react": "./src/react/index.js",
         "./svelte": "./src/svelte/index.js",
         "./requests": "./src/requests.js",

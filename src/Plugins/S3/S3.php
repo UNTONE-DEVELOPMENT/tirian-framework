@@ -169,6 +169,16 @@ class S3 extends Plugin
         return (string)$client->createPresignedRequest($command, "+" . (int)$seconds . " seconds")->getUri();
     }
 
+    // inside the same bucket, a rename is this and a Delete
+    static function Copy($from, $to, $bucket = null)
+    {
+        self::Client($bucket)->copyObject([
+            "Bucket" => self::Bucket($bucket),
+            "Key" => $to,
+            "CopySource" => self::Bucket($bucket) . "/" . str_replace("%2F", "/", rawurlencode($from)),
+        ]);
+    }
+
     static function Delete($path, $bucket = null)
     {
         self::Client($bucket)->deleteObject([

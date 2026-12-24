@@ -13,6 +13,7 @@ use Tirian\Plugins\ErrorCollector\ErrorCollector;
 use Tirian\Plugins\PageRouter\PageRouter;
 use Tirian\Plugins\Session\Session;
 use Tirian\Plugins\Translations\Translations;
+use Tirian\Plugins\WeblateConnector\WeblateConnector;
 use Tirian\Registries\Layouts;
 use Tirian\Registries\Partials;
 use Tirian\Registries\Views;
@@ -242,6 +243,11 @@ class View
 
         if (Translations::IsEnabled()) {
             echo Translations::DataTag();
+        }
+
+        // the translate mode and account linking js read this
+        if (WeblateConnector::IsEnabled()) {
+            self::PageData("tirian-weblate", WeblateConnector::PageData());
         }
     }
 
