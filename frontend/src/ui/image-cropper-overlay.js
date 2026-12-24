@@ -326,7 +326,7 @@ export class ImageCropperOverlay {
 
         this.overlay = new Overlay(panel);
         // letting go of a drag outside the popup would count as a click off
-        this.overlay.allowclickoff = false;
+        this.overlay.dismissable = false;
     }
 
     async confirm() {

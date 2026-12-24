@@ -8,6 +8,7 @@ import { Timings } from "./utils/timings.js";
 const DEFAULT_RETRY_COUNT = 0;
 const DEFAULT_CACHE_TTL = 5; // seconds
 const MAX_HOOK_RETRIES = 2;
+const LEAVING_MS = 5000;
 
 // ─── in-flight deduplication ──────────────────────────────────────────────────
 
@@ -36,6 +37,9 @@ export class Requests {
         maintenance: "The site is down for maintenance, try again in a bit.",
         message: "Something went wrong",
 
+        // {label} is what the status means, {url} is the path that was asked for
+        http_error: "{label} at {url}",
+        network_error: "Couldn't reach the server, check your connection",
         file_too_big: "That file is too big",
         more_info: "More Info",
         log_in: "Log in",
@@ -157,6 +161,60 @@ function getCsrfToken() {
     return meta.getAttribute("content");
 }
 
+// ─── error toasts ─────────────────────────────────────────────────────────────
+
+const errorToasts = new Map();
+
+// the same text doesn't pile up while it's still on the page
+function errorToast(content, buttons = {}) {
+    if (errorToasts.get(content)?.isConnected === true) {
+        return;
+    }
+    errorToasts.set(content, PushToast({ theme: "error", content, buttons }));
+}
+
+// browsers abort running requests when the page is being left, that's not worth a toast
+let leftAt = 0;
+
+if (typeof window !== "undefined") {
+    window.addEventListener("beforeunload", (event) => {
+        // the page router sends fake ones
+        if (event.isTrusted) {
+            leftAt = Date.now();
+        }
+    });
+}
+
+// toasts for not getting an answer at all, gives back the error to throw
+function networkError(cause, options) {
+    const toast = options.toast !== false;
+    if (toast && Date.now() - leftAt >= LEAVING_MS) {
+        errorToast(Requests.strings.network_error);
+    }
+    const error = new RequestError("Network error", { shown: toast });
+    error.cause = cause;
+    return error;
+}
+
+// toasts for a status of 400 or more, gives back the error to throw
+function httpError(message, status, body, url, options) {
+    const label = HTTP_ERROR_LABELS[status] ?? "HTTP error " + status;
+    const toast = options.toast !== false;
+    if (toast) {
+        let text = Requests.strings.http_error;
+        if (status === 413) {
+            text = Requests.strings.file_too_big;
+        } else if (typeof body?.message === "string" && body.message !== "") {
+            text = body.message;
+        } else {
+            const path = new URL(url, window.location.href).pathname;
+            text = text.replace("{label}", label).replace("{url}", () => path);
+        }
+        errorToast(text);
+    }
+    return new RequestError(message ?? label, { status, body, shown: toast });
+}
+
 // ─── alerts ───────────────────────────────────────────────────────────────────
 
 // messages php sends that aren't text to show. without an alert next to them they count as one
@@ -222,17 +280,14 @@ function alertButtons(alert, data) {
  * tells the visitor, or runs the site's own handlers.
  * throws for everything but "message", callers can still look at that one
  */
-function handleAlert(alert, data, status) {
+function handleAlert(alert, data, status, options) {
     const handlers = alertHandlers.get(alert) ?? [];
     for (const fn of [...handlers]) {
         fn(data);
     }
-    if (handlers.length === 0) {
-        PushToast({
-            theme: "error",
-            content: alertText(alert, data),
-            buttons: alertButtons(alert, data),
-        });
+    const toast = options.toast !== false;
+    if (handlers.length === 0 && toast) {
+        errorToast(alertText(alert, data), alertButtons(alert, data));
     }
 
     if (alert === "message") {
@@ -242,7 +297,7 @@ function handleAlert(alert, data, status) {
     if (alert === "system_error") {
         body = data.content;
     }
-    throw new RequestError(alert, { status, body, shown: true });
+    throw new RequestError(alert, { status, body, shown: toast });
 }
 
 function showBackendError(content) {
@@ -273,24 +328,19 @@ const HTTP_ERROR_LABELS = {
 function handleResponse(resp, isJson) {
     const alert = alertOf(resp.data);
     if (alert !== null) {
-        handleAlert(alert, resp.data, resp.status);
+        handleAlert(alert, resp.data, resp.status, resp.req.options);
         return resp.data;
     }
 
     // nginx's own error pages, or php dying before it could answer
     if (resp.status >= 500 && isJson === false) {
         const content = { errno: resp.status, errstr: "The server answered without any json" };
-        handleAlert("system_error", { success: false, alert: "system_error", message: "", content }, resp.status);
-    }
-
-    if (resp.status === 413) {
-        PushToast({ theme: "error", content: Requests.strings.file_too_big });
-        throw new RequestError(HTTP_ERROR_LABELS[413], { status: resp.status, body: resp.data, shown: true });
+        const data = { success: false, alert: "system_error", message: "", content };
+        handleAlert("system_error", data, resp.status, resp.req.options);
     }
 
     if (resp.status >= 400) {
-        const label = HTTP_ERROR_LABELS[resp.status] ?? "HTTP error " + resp.status;
-        throw new RequestError(label, { status: resp.status, body: resp.data });
+        throw httpError(null, resp.status, resp.data, resp.req.url, resp.req.options);
     }
 
     return resp.data;
@@ -371,9 +421,10 @@ async function sendOnce(req, retries, signal, onProgress) {
         try {
             return await makeFetcher();
         } catch (err) {
-            if (err instanceof RequestError) throw err;
             if (err?.name === "AbortError") throw err;
             lastError = err;
+            // xhr errors aren't retried
+            if (err instanceof RequestError) break;
             attempt++;
             if (attempt <= retries) {
                 await sleep(200 * attempt); // simple backoff
@@ -381,7 +432,7 @@ async function sendOnce(req, retries, signal, onProgress) {
         }
     }
 
-    throw lastError ?? new RequestError("Network error");
+    throw networkError(lastError, req.options);
 }
 
 /**
@@ -395,6 +446,7 @@ async function sendOnce(req, retries, signal, onProgress) {
  * @param {(fraction: number, event: ProgressEvent) => void} [options.onProgress]
  * @param {{request?: Function|Function[], received?: Function|Function[], response?: Function|Function[], cacheKey?: Function|Function[]}} [options.hooks]
  * @param {boolean}               [options.csrf]      set false to skip the X-CSRF-Token header
+ * @param {boolean}               [options.toast]     set false for no toast when it fails, for background requests
  */
 async function doRequest(method, url, body = null, options = {}) {
     const {
@@ -425,7 +477,13 @@ async function doRequest(method, url, body = null, options = {}) {
 
         while (true) {
             const response = await sendOnce(req, retries, signal, onProgress);
-            const text = await response.text();
+            let text;
+            try {
+                text = await response.text();
+            } catch (err) {
+                if (err?.name === "AbortError") throw err;
+                throw networkError(err, options);
+            }
 
             let data;
             let isJson = true;
@@ -550,13 +608,19 @@ export async function DoRequestWithFile(method, url, data = {}, options = {}) {
  * raw PUT of a file to a presigned bucket url, with optional progress callback.
  * no envelope, the bucket just answers with a status
  */
-export async function UploadToSignedUrl(url, file, contentType, onProgress = () => {}) {
+export async function UploadToSignedUrl(url, file, contentType, onProgress = () => {}, options = {}) {
     const headers = new Headers();
     headers.set("Content-Type", contentType);
 
-    const response = await xhrFetch("PUT", url, file, headers, undefined, onProgress);
+    let response;
+    try {
+        response = await xhrFetch("PUT", url, file, headers, undefined, onProgress);
+    } catch (err) {
+        if (err?.name === "AbortError") throw err;
+        throw networkError(err, options);
+    }
     if (response.status < 200 || response.status >= 300) {
-        throw new RequestError("Upload failed", { status: response.status });
+        throw httpError("Upload failed", response.status, null, url, options);
     }
 }
 
@@ -575,20 +639,25 @@ export async function DoRequestCache(method, url, data = null, ttl = DEFAULT_CAC
         await deleteFromDB(db, key);
     }
 
-    if (inFlight.has(key)) return inFlight.get(key);
+    // a quiet request can't be shared with one that should toast
+    let flight = key;
+    if (options.toast === false) {
+        flight = "quiet:" + key;
+    }
+    if (inFlight.has(flight)) return inFlight.get(flight);
 
     const promise = doRequest(method, url, data, options).then(async (response) => {
         if (response?.success === true) {
             await putInDB(db, key, { timestamp: now, response });
         }
-        inFlight.delete(key);
+        inFlight.delete(flight);
         return response;
     }).catch((err) => {
-        inFlight.delete(key);
+        inFlight.delete(flight);
         throw err;
     });
 
-    inFlight.set(key, promise);
+    inFlight.set(flight, promise);
     return promise;
 }
 

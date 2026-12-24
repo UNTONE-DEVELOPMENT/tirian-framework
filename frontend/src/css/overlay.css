@@ -20,6 +20,30 @@
         background: rgba(0, 0, 0, 0.7);
         backdrop-filter: blur(5px);
         transition: opacity 0.2s ease;
+        outline: none;
+    }
+
+    .overlay > .close-btn {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 40px;
+        height: 40px;
+        padding: 0;
+        font-size: 20px;
+        color: var(--t-fg);
+        background: var(--t-bg-2);
+        border: 1px solid transparent;
+        border-radius: var(--t-radius-small);
+        cursor: pointer;
+
+        &:hover {
+            border-color: var(--t-border);
+        }
     }
 
     .overlay-close {

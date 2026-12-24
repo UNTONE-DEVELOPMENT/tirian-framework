@@ -23,6 +23,34 @@
         background: var(--t-border);
     }
 
+    .button.cta {
+        background: var(--t-accent);
+        border-color: transparent;
+        color: var(--t-bg);
+
+        &:hover {
+            background: color-mix(in srgb, var(--t-accent) 85%, var(--t-fg));
+        }
+
+        &:active {
+            background: color-mix(in srgb, var(--t-accent) 70%, var(--t-bg));
+        }
+    }
+
+    .button.danger {
+        background: #c4524f;
+        border-color: transparent;
+        color: #fff;
+
+        &:hover {
+            background: #d0605d;
+        }
+
+        &:active {
+            background: #a94341;
+        }
+    }
+
     .input {
         width: 100%;
     }

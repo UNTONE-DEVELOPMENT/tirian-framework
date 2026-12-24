@@ -544,7 +544,7 @@ const reportSeen = debounce(() => {
     for (const id of ids) {
         reported.add(id);
     }
-    DoRequest("POST", "/api/tirian/weblate/seen", {path: window.location.pathname, ids}).catch(() => {});
+    DoRequest("POST", "/api/tirian/weblate/seen", {path: window.location.pathname, ids}, {toast: false}).catch(() => {});
 }, 2000);
 
 let redrawQueued = false;

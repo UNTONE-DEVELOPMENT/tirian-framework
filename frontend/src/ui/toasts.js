@@ -12,12 +12,13 @@ function getToastsEl() {
 }
 
 // time in seconds, -1 stays until clicked. sites can add their own themes
+// icon is a key of TirianIcons
 export const ToastThemes = {
-    default: { time: 10 },
-    error: { time: -1 },
-    success: { time: 15 },
-    info: { time: 9 },
-    warning: { time: 12 }
+    default: { time: 10, icon: "info" },
+    error: { time: -1, icon: "error" },
+    success: { time: 15, icon: "success" },
+    info: { time: 9, icon: "info" },
+    warning: { time: 12, icon: "warning" }
 };
 
 export function PushToast({ theme = "default", content = "Unknown", time = null, buttons = {} } = {}) {
@@ -71,6 +72,9 @@ export function PushToast({ theme = "default", content = "Unknown", time = null,
 
     toast.addEventListener("click", hide);
     getToastsEl().appendChild(toast);
+    if (themeData.icon) {
+        toastInner.appendChild(D2.TirianIcon(themeData.icon));
+    }
     toastInner.appendChild(text);
     if (time > 0) {
         setTimeout(() => {
@@ -78,14 +82,15 @@ export function PushToast({ theme = "default", content = "Unknown", time = null,
         }, time * 1000);
     }
 
-    var _buttons = D2.Div("buttons");
-    for (var button in buttons) {
-        var _button = D2.Div("button");
-        _button.innerText = button;
-        _button.addEventListener("click", buttons[button]);
-        _buttons.appendChild(_button);
+    if (Object.keys(buttons).length > 0) {
+        var _buttons = D2.Div("buttons");
+        for (var button in buttons) {
+            var _button = D2.Button(button, "", buttons[button]);
+            _button.type = "button";
+            _buttons.appendChild(_button);
+        }
+        toastInner.appendChild(_buttons);
     }
-    toastInner.appendChild(_buttons);
 
     toast.appendChild(toastInner);
     return toast;

@@ -53,6 +53,7 @@ export default class AdvancedTextFieldV2 extends HTMLElement {
             height: this.getAttribute("height") || "300px",
             initialValue: this.pendingContent ?? "",
             usageStatistics: false,
+            autofocus: !this.hasAttribute("no-autofocus"),
             theme: "dark"
         });
     }
@@ -72,7 +73,7 @@ export default class AdvancedTextFieldV2 extends HTMLElement {
     setContent(content) {
         if (content == null) return;
         if (this.editor) {
-            this.editor.setMarkdown(content);
+            this.editor.setMarkdown(content, !this.hasAttribute("no-autofocus"));
         } else {
             // not loaded yet, init picks it up
             this.pendingContent = content;

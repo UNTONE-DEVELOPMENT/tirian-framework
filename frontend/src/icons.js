@@ -34,4 +34,7 @@ export const TirianIcons = {
     "computer": "tirian-computer",
     "warning": "tirian-warning",
     "admin": "tirian-admin",
+    "info": "tirian-info",
+    "success": "tirian-success",
+    "error": "tirian-error",
 };

@@ -14,10 +14,13 @@ import "./elements/searchable-dropdown.js";
 import "./elements/pagination-el.js";
 import { InitDevTools } from "./ui/dev-tools.js";
 import { InitTooltips } from "./ui/tooltips.js";
+import { InitTimeElements } from "./ui/time-elements.js";
 import { InitBrandIcons } from "./ui/brand-icons.js";
 import { InitOTabs } from "./ui/otabs.js";
 import { InitDropdowns } from "./ui/dropdown.js";
 import { InitLightbox } from "./ui/lightbox.js";
+import { InitLazyLoad } from "./ui/lazyload.js";
+import { InitAutosize } from "./ui/autosize.js";
 import { StartPageView } from "./page/view.js";
 import { Timings } from "./utils/timings.js";
 
@@ -31,10 +34,13 @@ export function StartBase() {
     const timing = new Timings("StartBase");
     InitDevTools();
     InitTooltips();
+    InitTimeElements();
     InitBrandIcons();
     InitOTabs();
     InitDropdowns();
     InitLightbox();
+    InitLazyLoad();
+    InitAutosize();
     // last, so tabs and the rest are there when it starts
     StartPageView();
     timing.End();

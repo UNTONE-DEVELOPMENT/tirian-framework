@@ -31,4 +31,19 @@ class Time
         }
         return "just now";
     }
+
+    // js swaps the text and adds the tooltip, this is just the fallback
+    static function Element($date, $mode = "relative")
+    {
+        if (!$date) {
+            return "";
+        }
+
+        $text = self::Ago($date);
+        if ($mode == "absolute") {
+            $text = date("j M Y", strtotime($date));
+        }
+
+        return '<time data-time="' . htmlspecialchars($date) . '" data-time-mode="' . htmlspecialchars($mode) . '">' . $text . '</time>';
+    }
 }

@@ -49,8 +49,8 @@ function Large(date) {
     let days = end.getDate() - start.getDate();
     if (days < 0) {
         months--;
-        // the length of the month before the end's
-        days += new Date(end.getFullYear(), end.getMonth(), 0).getDate();
+        // the length of the month before the end's. jan 31 to mar 1 would still be below 0
+        days = Math.max(0, days + new Date(end.getFullYear(), end.getMonth(), 0).getDate());
     }
     if (months < 0) {
         years--;

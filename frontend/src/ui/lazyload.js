@@ -1,8 +1,9 @@
 import LazyLoad from "vanilla-lazyload";
-import { ImagesOnScreen } from "./on-screen.js";
+import { ImagesOnScreen } from "../utils/on-screen.js";
+import { OnPageChange } from "./observer.js";
 
-// every img.lazy with a data-src, D2.LazyImage makes these. call update() after adding more
-export function createLazyLoadInstance() {
+// every img.lazy with a data-src, D2.LazyImage makes these, including ones added later
+export function InitLazyLoad() {
     const loader = new LazyLoad({
         elements_selector: ".lazy",
         callback_error: (element) => {
@@ -15,5 +16,8 @@ export function createLazyLoadInstance() {
         loader.loadAll(ImagesOnScreen(e.detail.page, ".lazy"));
         loader.update();
     });
-    return loader;
+
+    OnPageChange(() => {
+        loader.update();
+    });
 }

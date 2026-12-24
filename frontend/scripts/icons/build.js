@@ -31,6 +31,9 @@ const tirianIcons = {
     "computer": "computer",
     "warning": "triangle-alert",
     "admin": "shield",
+    "info": "info",
+    "success": "check",
+    "error": "circle-slash",
 };
 
 function Version(name) {

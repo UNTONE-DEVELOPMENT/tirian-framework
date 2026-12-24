@@ -245,13 +245,14 @@ export class PageRouter {
         return await new Promise((resolve) => {
             const modal = new Modal(this.strings.leave_title, this.strings.leave_text, [
                 new ModalButton(this.strings.leave, () => {
-                    modal.close();
+                    // before close(), onremove would answer false first
                     resolve(true);
-                }),
+                    modal.close();
+                }, { style: "danger" }),
                 new ModalButton(this.strings.stay, () => {
                     modal.close();
                     resolve(false);
-                }),
+                }, { focused: true }),
             ]);
             // esc or a click next to it
             modal.overlay.onremove = () => resolve(false);

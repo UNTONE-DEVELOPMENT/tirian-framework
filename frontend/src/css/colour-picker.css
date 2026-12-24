@@ -1,0 +1,31 @@
+@layer tirian {
+    .colour-picker-dropdown.dropdown-content {
+        min-width: 0px;
+        padding: 12px;
+        gap: 8px;
+
+        &.jsdropdown-open {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .colour-picker-hex {
+            p {
+                margin: 0 0 4px;
+                font-size: 14px;
+                color: var(--t-fg-dim);
+            }
+
+            input {
+                box-sizing: border-box;
+                width: 100%;
+                padding: 8px 12px;
+                background: var(--t-border);
+                border: none;
+                border-radius: var(--t-radius-small);
+                color: inherit;
+                font: inherit;
+            }
+        }
+    }
+}

@@ -330,7 +330,7 @@ function OpenForm(options) {
     const inner = D2.Div("basic-modal bug-report-modal");
     const overlay = new Overlay(inner);
     if (options.allowClickOff === false) {
-        overlay.allowclickoff = false;
+        overlay.dismissable = false;
     }
     return { inner, overlay };
 }

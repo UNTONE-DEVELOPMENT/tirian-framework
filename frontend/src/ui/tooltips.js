@@ -4,6 +4,8 @@ import { OnPageChange } from "./observer.js";
 // tippy is only downloaded once a page actually has one
 let tippy = null;
 let loading = null;
+// only the ones made here, sites attach their own tippys and those are left alone
+const instances = new WeakMap();
 
 async function Load() {
     if (loading === null) {
@@ -15,6 +17,30 @@ async function Load() {
         });
     }
     await loading;
+}
+
+function SetTooltip(element) {
+    const content = element.getAttribute("tooltip");
+    const props = {};
+    if (element.hasAttribute("tooltip-placement")) {
+        props.placement = element.getAttribute("tooltip-placement");
+    }
+
+    let instance = instances.get(element);
+    if (instance === undefined) {
+        instance = tippy(element, props);
+        instances.set(element, instance);
+    } else {
+        instance.setProps(props);
+    }
+    instance.setContent(content);
+
+    // no empty boxes
+    if (content === "") {
+        instance.disable();
+    } else {
+        instance.enable();
+    }
 }
 
 async function Apply() {
@@ -29,11 +55,16 @@ async function Apply() {
         if (!element.hasAttribute("tooltip")) {
             continue;
         }
-        tippy(element, { content: element.getAttribute("tooltip") });
+        SetTooltip(element);
         element.removeAttribute("tooltip");
     }
 }
 
 export function InitTooltips() {
     OnPageChange(Apply);
+
+    // the shared observer only sees new elements, this is for tooltip="..." set on existing ones
+    // removing the attribute in Apply fires this once more, which then finds nothing to do
+    const observer = new MutationObserver(Apply);
+    observer.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["tooltip"] });
 }

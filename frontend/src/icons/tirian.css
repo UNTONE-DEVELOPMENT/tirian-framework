@@ -1,7 +1,7 @@
 /*! Lucide 1.95.0, ISC license, see licenses/lucide.txt */
 @layer tirian {
 @font-face { font-family: "tirian"; src: url("./tirian.woff2") format("woff2"); font-display: block; }
-.tirian-close::before, .tirian-search::before, .tirian-zoom-in::before, .tirian-zoom-out::before, .tirian-previous::before, .tirian-next::before, .tirian-loading::before, .tirian-image::before, .tirian-video::before, .tirian-audio::before, .tirian-upload::before, .tirian-dev::before, .tirian-server::before, .tirian-computer::before, .tirian-warning::before, .tirian-admin::before { letter-spacing: normal; text-transform: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.tirian-close::before, .tirian-search::before, .tirian-zoom-in::before, .tirian-zoom-out::before, .tirian-previous::before, .tirian-next::before, .tirian-loading::before, .tirian-image::before, .tirian-video::before, .tirian-audio::before, .tirian-upload::before, .tirian-dev::before, .tirian-server::before, .tirian-computer::before, .tirian-warning::before, .tirian-admin::before, .tirian-info::before, .tirian-success::before, .tirian-error::before { letter-spacing: normal; text-transform: none; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .tirian-close::before{content:"\e000";font:1em/1 "tirian"}
 .tirian-search::before{content:"\e001";font:1em/1 "tirian"}
 .tirian-zoom-in::before{content:"\e002";font:1em/1 "tirian"}
@@ -18,4 +18,7 @@
 .tirian-computer::before{content:"\e00d";font:1em/1 "tirian"}
 .tirian-warning::before{content:"\e00e";font:1em/1 "tirian"}
 .tirian-admin::before{content:"\e00f";font:1em/1 "tirian"}
+.tirian-info::before{content:"\e010";font:1em/1 "tirian"}
+.tirian-success::before{content:"\e011";font:1em/1 "tirian"}
+.tirian-error::before{content:"\e012";font:1em/1 "tirian"}
 }

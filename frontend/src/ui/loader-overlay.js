@@ -8,7 +8,7 @@ export class LoaderOverlay {
         outer.appendChild(D2.Loader(false));
         outer.appendChild(D2.Text("p", text));
         this.overlay = new Overlay(outer);
-        this.overlay.allowclickoff = false;
+        this.overlay.dismissable = false;
     }
 
     remove() {

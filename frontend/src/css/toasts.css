@@ -56,7 +56,17 @@
         align-items: center;
         gap: 8px;
         padding: 14px 18px;
-        border-left: 4px solid var(--toast-col);
+    }
+
+    .toasts__toast-inner > i {
+        flex-shrink: 0;
+        font-size: 20px;
+        color: var(--toast-col);
+    }
+
+    .toasts__toast-inner p {
+        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     .toasts__toast-inner .buttons {

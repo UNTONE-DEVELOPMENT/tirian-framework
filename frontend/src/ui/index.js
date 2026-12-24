@@ -9,5 +9,7 @@ export { Dropdown, CloseDropdowns } from "./dropdown.js";
 export { EasySelector } from "./easy-selector.js";
 export { Lightbox } from "./lightbox.js";
 export { CropImage, CropStrings } from "./image-cropper.js";
+export { ColourPicker } from "./colour-picker.js";
+export { UpdateAutosize } from "./autosize.js";
 export { OnPageChange } from "./observer.js";
 export { PickSection, ReportBug, GiveFeedback, FeedbackStrings } from "./feedback.js";

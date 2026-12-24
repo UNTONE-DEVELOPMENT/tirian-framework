@@ -20,7 +20,7 @@ export class LoaderPanelOverlay {
         }
 
         this.overlay = new Overlay(panel);
-        this.overlay.allowclickoff = false;
+        this.overlay.dismissable = false;
     }
 
     SetText(text) {

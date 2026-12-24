@@ -116,6 +116,10 @@ export class ImageDragArea extends HTMLElement {
         return parseFloat(size);
     }
 
+    isGif(file) {
+        return file.type === "image/gif" || (file.name || "").toLowerCase().endsWith(".gif");
+    }
+
     // which of the allowed types it is, null when it's none of them
     getAllowedType(file) {
         const name = (file.name || "").toLowerCase();
@@ -291,7 +295,11 @@ export class ImageDragArea extends HTMLElement {
             const count = [...existing, ...result].filter((other) => this.getAllowedType(other) === type).length;
             if (count >= this.getMaxFiles(type)) continue;
 
-            const maxSize = this.getMaxSize(type);
+            // gifs count as images here, but some servers treat them as video
+            let sizeType = type;
+            if (this.isGif(file) && this.hasAttribute("max-size-gifs")) sizeType = "gif";
+
+            const maxSize = this.getMaxSize(sizeType);
             if (maxSize !== null && file.size > maxSize * 1024 * 1024) {
                 errors.push(Fill(strings.too_large, { name: file.name, size: maxSize }));
                 continue;

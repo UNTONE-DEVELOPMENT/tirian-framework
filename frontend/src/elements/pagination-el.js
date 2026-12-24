@@ -107,6 +107,7 @@ export class PaginationEl extends HTMLElement {
         });
         arrow.type = "button";
         arrow.setAttribute("aria-label", PaginationEl.strings[name]);
+        arrow.setAttribute("tooltip", PaginationEl.strings[name]);
         arrow.addEventListener("click", () => {
             const page = this.page + direction;
             if (page >= 0 && page <= this.lastPage) {
