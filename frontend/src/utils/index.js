@@ -3,6 +3,7 @@ export { removeItemOnce, removeItemAll } from "./array.js";
 export { IsJsonString } from "./json.js";
 export { PageData } from "./page-data.js";
 export { HasPermission } from "./permissions.js";
+export { Polling } from "./polling.js";
 export { RandomString } from "./random-string.js";
 export { Timings } from "./timings.js";
 export { timeAgo, timeAgoApprox, timeAgoLarge } from "./timeago.js";
