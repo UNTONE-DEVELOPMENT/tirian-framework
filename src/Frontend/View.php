@@ -10,6 +10,7 @@ use Tirian\Debug\Timings;
 use Tirian\Internals\RouteBlock;
 use Tirian\Permissions;
 use Tirian\Plugins\ErrorCollector\ErrorCollector;
+use Tirian\Plugins\OauthLogin\OauthLogin;
 use Tirian\Plugins\PageRouter\PageRouter;
 use Tirian\Plugins\Session\Session;
 use Tirian\Plugins\Translations\Translations;
@@ -56,6 +57,7 @@ class View
         if (PageRouter::IsPartial()) {
             return PageRouter::Reload();
         }
+        OauthLogin::RememberPage();
         return DebugPanel::Inject($content);
     }
 

@@ -5,13 +5,25 @@ import { StartPageRouter } from "virtual:tirian/page-router";
 import { StartBase } from "./start-base.js";
 import { Timings } from "./utils/timings.js";
 
-// sets up everything tirian has, called once in the site's index.js
-// react: { wrap } and svelte: { context } go to that framework's MountIslands
-export function StartTirian({ react = {}, svelte = {} } = {}) {
-    const timing = new Timings("MountIslands");
-    MountSiteIslands({ react, svelte });
-    timing.End();
+// everything tirian has, made once in the site's index.js
+// set the options first, then call Start()
+export class Tirian {
+    // { wrap }, goes to react's MountIslands
+    react = {};
+    // { context }, goes to svelte's MountIslands
+    svelte = {};
+    // scrolls the page by dragging it, see ui/dragscroll.js
+    dragScroll = false;
 
-    StartBase();
-    StartPageRouter();
+    Start() {
+        const timing = new Timings("MountIslands");
+        MountSiteIslands({ react: this.react, svelte: this.svelte });
+        timing.End();
+
+        StartBase();
+        if (this.dragScroll === true) {
+            import("./ui/dragscroll.js").then((module) => module.InitDragScroll());
+        }
+        StartPageRouter();
+    }
 }

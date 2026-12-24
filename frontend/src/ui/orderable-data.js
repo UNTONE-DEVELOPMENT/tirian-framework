@@ -103,6 +103,7 @@ export class OrderableData {
             if (!handle) continue;
 
             handle.style.cursor = "grab";
+            handle.setAttribute("data-no-drag-scroll", "");
             handle.addEventListener("mousedown", (e) => {
                 e.preventDefault();
                 this._drag(e, item, el);

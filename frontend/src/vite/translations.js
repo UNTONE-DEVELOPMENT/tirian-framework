@@ -7,7 +7,7 @@ function SourceFile(file) {
 }
 
 // the frontend half of the Translations plugin: compiles lingui's macros in the files that import them
-// without it StartTirian gets an empty module and nothing else happens
+// without it Tirian gets an empty module and nothing else happens
 export async function translationsPlugins(root, importFromSite) {
     const enabled = process.env.TIRIAN_TRANSLATIONS === "1";
     const start = "virtual:tirian/translations";

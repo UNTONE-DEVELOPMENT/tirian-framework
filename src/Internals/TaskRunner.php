@@ -182,6 +182,19 @@ class TaskRunner
         return $scheduled;
     }
 
+    // names of the tasks every deploy runs
+    static function DeployTasks()
+    {
+        $names = [];
+        foreach (self::Available() as $name => $class) {
+            $task = new $class();
+            if ($task->onDeploy === true) {
+                $names[] = $name;
+            }
+        }
+        return $names;
+    }
+
     static function IsFast($frequency)
     {
         return $frequency !== null && $frequency < self::FAST_BELOW;

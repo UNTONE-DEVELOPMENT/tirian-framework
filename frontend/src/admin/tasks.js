@@ -52,6 +52,16 @@ async function ShowRuns(task) {
     new Overlay(panel);
 }
 
+function When(task) {
+    if (task.onDeploy === false) {
+        return Frequency(task.frequency);
+    }
+    if (task.frequency === null) {
+        return "On every deploy";
+    }
+    return Frequency(task.frequency) + ", and on every deploy";
+}
+
 export function ShowTasks(el) {
     async function RunTask(name, button) {
         button.disabled = true;
@@ -87,7 +97,7 @@ export function ShowTasks(el) {
                 D2.Div("admin__panel admin__row", () => {
                     D2.Div("admin__row-name", () => {
                         D2.Text("h2", task.name);
-                        D2.Text("span", Frequency(task.frequency), "admin__dim");
+                        D2.Text("span", When(task), "admin__dim");
                     });
                     Status(task.status);
                     D2.Div("admin__row-time", () => {

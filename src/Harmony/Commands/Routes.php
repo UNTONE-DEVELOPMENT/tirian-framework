@@ -21,7 +21,7 @@ class Routes extends HarmonyCommand
 
             echo str_pad($route["method"], 6);
             echo str_pad($route["path"], 36);
-            echo str_pad($route["type"], 8);
+            echo str_pad($route["type"], 10);
             echo str_pad($target, 44);
             if (count($keys) > 0) {
                 echo "[" . implode(", ", $keys) . "]";

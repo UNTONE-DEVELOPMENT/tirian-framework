@@ -8,6 +8,8 @@ class Task
     public $taskName = "";
     // seconds between runs for harmony cron, null only runs when called, under 60 needs cron:fast
     public $frequency = null;
+    // also runs at the end of every deploy, after the migrations
+    public $onDeploy = false;
 
     function Run()
     {

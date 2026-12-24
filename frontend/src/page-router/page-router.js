@@ -68,7 +68,7 @@ export class PageRouter {
     static scrollTimeout = null;
     static fade = null;
 
-    // StartTirian calls this
+    // Tirian.Start() calls this
     static async Start() {
         const data = PageData("tirian-page-router");
         const page = document.querySelector("[page-scope]");

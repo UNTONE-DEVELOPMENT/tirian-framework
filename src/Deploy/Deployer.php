@@ -230,6 +230,7 @@ class Deployer
         }
 
         self::Migrate();
+        self::RunTasks();
 
         // always, cron:fast waits for this too
         Bun::RestartServices();
@@ -248,14 +249,21 @@ class Deployer
     }
 
     // version sort, so 0.10.0 comes after 0.9.0
+    // a repository can have tags from before the site moved to tirian, those don't have a tirian.json
     private static function NewestTag()
     {
         $tags = trim(self::Output("git tag --sort=-v:refname"));
         if ($tags == "") {
             return "";
         }
-        $lines = explode("\n", $tags);
-        return trim($lines[0]);
+        foreach (explode("\n", $tags) as $tag) {
+            $tag = trim($tag);
+            $found = Shell::Capture("git cat-file -e " . escapeshellarg($tag . ":tirian.json"), Utils::GetRootPath());
+            if ($found[0] == 0) {
+                return $tag;
+            }
+        }
+        return "";
     }
 
     private static function BuildFrontend()
@@ -308,6 +316,30 @@ class Deployer
         self::Step($harmony . "db:migrate");
         Maintenance::Disable();
         self::Log("Maintenance off");
+    }
+
+    // every task with $onDeploy, in a new process since this one still has the old code
+    private static function RunTasks()
+    {
+        if (FrameworkConfig::Get("DB_HOST") == "") {
+            self::Log("No database configured, skipping deploy tasks");
+            return;
+        }
+
+        $command = escapeshellarg(Shell::PhpBinary()) . " harmony deploy:tasks";
+        self::Log("> " . $command);
+        $result = Shell::Capture($command, Utils::GetRootPath());
+        // going back to a tag with an older framework
+        if (str_contains($result[1], "Unknown command")) {
+            self::Log("This app has no deploy:tasks command, skipping deploy tasks");
+            return;
+        }
+        foreach (explode("\n", $result[1]) as $line) {
+            self::Log("    " . $line);
+        }
+        if ($result[0] != 0) {
+            throw new RuntimeException("A deploy task failed");
+        }
     }
 
     // polls github until the deploy.yml run for the commit is done, then downloads its artifact

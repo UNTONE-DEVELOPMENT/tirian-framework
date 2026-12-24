@@ -180,8 +180,14 @@ class Session extends Plugin
         self::Instance()->blocked = true;
     }
 
+    static function IsBlocked()
+    {
+        return self::Instance()->blocked;
+    }
+
     // remembers where to send the visitor after logging in, the current page by default
-    static function RememberPath($path = null)
+    // 0 seconds is until the browser closes
+    static function RememberPath($path = null, $seconds = 600)
     {
         if ($path === null) {
             $path = $_SERVER['REQUEST_URI'] ?? "/";
@@ -190,7 +196,11 @@ class Session extends Plugin
         if ($path === null) {
             return;
         }
-        self::Instance()->SendCookie(self::RETURN_COOKIE, $path, time() + 600);
+        $expires = 0;
+        if ($seconds > 0) {
+            $expires = time() + $seconds;
+        }
+        self::Instance()->SendCookie(self::RETURN_COOKIE, $path, $expires);
     }
 
     // the remembered path, forgotten once read

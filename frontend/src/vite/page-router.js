@@ -107,7 +107,7 @@ function FindScopes(context, root, id, scopes = new Set(), seen = new Set()) {
     return scopes;
 }
 
-// the frontend half of the PageRouter plugin. without it StartTirian gets a function that does nothing
+// the frontend half of the PageRouter plugin. without it Tirian gets a function that does nothing
 export function pageRouterPlugin(root) {
     const id = "virtual:tirian/page-router";
     const enabled = process.env.TIRIAN_PAGE_ROUTER === "1";

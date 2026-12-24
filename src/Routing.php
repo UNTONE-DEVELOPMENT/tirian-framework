@@ -26,7 +26,7 @@ class Routing
     // pattern of the route that matched, like /example/{id}
     static $path = "";
     static $routingTiming = null;
-    // routes plugins add in code: [method, path, callable, label]
+    // routes added in code: [method, path, callable, label, type]
     static $added = [];
 
     static function IsApi()
@@ -48,7 +48,21 @@ class Routing
     static function AddRoute($method, $path, $callable, $label = "plugin")
     {
         self::CheckPath($path, $label);
-        self::$added[] = [strtoupper($method), $path, $callable, $label];
+        self::$added[] = [strtoupper($method), $path, $callable, $label, "plugin"];
+    }
+
+    // for boot.php, like AddRedirect("/old/{id}", "/new/{id}")
+    // $to can also be a function, it gets the {name} values and returns where to go, null is a 404
+    static function AddRedirect($from, $to, $code = 302)
+    {
+        $label = "function";
+        if (is_string($to)) {
+            $label = "to " . $to;
+        }
+        self::CheckPath($from, $label);
+        self::$added[] = ["GET", $from, function () use ($to, $code) {
+            self::HandleRedirect($to, $code);
+        }, $label, "redirect"];
     }
 
     // paths written in code aren't regexes, a (.*) would never match
@@ -163,7 +177,7 @@ class Routing
             $routes[] = [
                 "method" => $added[0],
                 "path" => $path,
-                "type" => "plugin",
+                "type" => $added[4],
                 "target" => $added[3],
                 "block" => function () {
                     return new RouteBlock();
@@ -332,6 +346,51 @@ class Routing
         $file = Content::ViewFile($view);
         $block = RouteBlock::Load($file);
         echo View::Render($file, $block);
+    }
+
+    private static function HandleRedirect($to, $code)
+    {
+        try {
+            if (is_string($to)) {
+                $url = self::RedirectUrl($to);
+            } else {
+                $url = $to(...array_values(self::$arguments));
+            }
+        } catch (ViewStop $stop) {
+            echo $stop->Send();
+            return;
+        }
+
+        if ($url === null) {
+            echo View::Status(404);
+            return;
+        }
+        $stop = new ViewStop($code, $url);
+        echo $stop->Send();
+    }
+
+    // fills in the {name} parts, and the query string goes along
+    private static function RedirectUrl($to)
+    {
+        $url = $to;
+        foreach (self::$arguments as $name => $value) {
+            // slashes stay, {path*} can have them
+            $value = str_replace("%2F", "/", rawurlencode($value));
+            $url = str_replace(["{" . $name . "}", "{" . $name . "*}"], $value, $url);
+        }
+        // a value with slashes in front would make it //another.site
+        if (str_starts_with($to, "/")) {
+            $url = "/" . ltrim($url, "/");
+        }
+
+        $query = $_SERVER["QUERY_STRING"] ?? "";
+        if ($query == "") {
+            return $url;
+        }
+        if (str_contains($url, "?")) {
+            return $url . "&" . $query;
+        }
+        return $url . "?" . $query;
     }
 
     static function HandleApi($path, $file)

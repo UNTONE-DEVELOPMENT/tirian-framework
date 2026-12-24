@@ -257,7 +257,7 @@ class Assets
         return self::$pages;
     }
 
-    // page-script is how StartTirian finds the view's script
+    // page-script is how Tirian.Start() finds the view's script
     private static function ModuleTag($src, $isView = false)
     {
         $attributes = "";

@@ -45,7 +45,7 @@ function ShowError(el, key, e) {
     el.appendChild(pre);
 }
 
-// tag => its components, so MountIslands can add a second folder next to StartTirian's
+// tag => its components, so MountIslands can add a second folder next to the site's own
 const defined = new Map();
 
 // adapter: { mount(el, Component, props) returns a handle, unmount(handle) }

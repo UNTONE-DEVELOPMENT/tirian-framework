@@ -238,7 +238,7 @@ async function buildSiteFont(folder, prefix, out) {
     return path.join(out, prefix + ".css");
 }
 
-// a site's own icons, StartTirian imports this. empty when there's no src/Icons
+// a site's own icons, start.js imports this. empty when there's no src/Icons
 function siteIconsPlugin(root) {
     const id = "virtual:tirian/site-icons";
     const folder = path.join(root, "src/Icons");
@@ -281,7 +281,7 @@ function siteIconsPlugin(root) {
     };
 }
 
-// what StartTirian mounts. only the frameworks turned on in tirian.json are in it, so the others never get built
+// what Tirian.Start() mounts. only the frameworks turned on in tirian.json are in it, so the others never get built
 function islandsPlugin(frontend) {
     const id = "virtual:tirian/islands";
     return {

@@ -8,6 +8,7 @@ use Tirian\Task;
 class UpdateTranslations extends Task
 {
     public $frequency = 3600;
+    public $onDeploy = true;
 
     function Run()
     {

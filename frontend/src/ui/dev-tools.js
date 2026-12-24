@@ -117,7 +117,7 @@ function DrawTool(key, menu) {
     }
 }
 
-// your own button in the dev menu, same objects as TirianTools. call it before StartTirian()
+// your own button in the dev menu, same objects as TirianTools. call it before tirian.Start()
 export function AddDevTool(key, tool) {
     tools[key] = tool;
 }

@@ -1,4 +1,4 @@
-export { StartTirian } from "./start.js";
+export { Tirian } from "./start.js";
 export { D2 } from "./d2.js";
 export { View } from "./page/view.js";
 export { PageData } from "./utils/page-data.js";

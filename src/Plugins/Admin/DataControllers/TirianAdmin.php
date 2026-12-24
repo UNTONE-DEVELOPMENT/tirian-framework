@@ -142,6 +142,7 @@ class TirianAdmin extends DataController
         }
 
         $scheduled = TaskRunner::Scheduled();
+        $deploy = TaskRunner::DeployTasks();
         $tasks = [];
         foreach (TaskRunner::Available() as $name => $class) {
             $frequency = $scheduled[$name] ?? null;
@@ -150,6 +151,7 @@ class TirianAdmin extends DataController
                 "name" => $name,
                 "frequency" => $frequency,
                 "fast" => $fast,
+                "onDeploy" => in_array($name, $deploy),
                 "lastRan" => null,
                 "duration" => null,
                 "status" => "never",

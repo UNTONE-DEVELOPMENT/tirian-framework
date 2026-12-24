@@ -232,8 +232,8 @@ class Translate
         foreach (Routing::Collect() as $route) {
             if ($route["type"] !== "view") continue;
             $pattern = $route["path"];
-            // /translate only redirects here, /tirian is tooling
-            if ($pattern === "/translate" || str_starts_with($pattern, "/tirian/")) continue;
+            // /tirian is tooling
+            if (str_starts_with($pattern, "/tirian/")) continue;
 
             // permission gated pages are admin stuff, not translated and blank for everyone else
             $keys = $route["block"]()->Keys();
