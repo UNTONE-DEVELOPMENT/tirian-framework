@@ -15,6 +15,7 @@ class UserScrub extends HarmonyCommand
     public static $usage = "<user id>";
     public static $flags = ["--yes"];
     public static $description = "delete everything a user has done, only in dev";
+    public static $dangerous = true;
 
     function Run($params)
     {

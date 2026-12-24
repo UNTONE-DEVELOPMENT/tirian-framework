@@ -12,6 +12,8 @@ class HarmonyCommand
     public static $usage = "";
     public static $flags = [];
     public static $description = "";
+    // deletes or undoes things, red in the list
+    public static $dangerous = false;
     // commands like env:check report config problems themselves
     public static $allowInvalidConfig = false;
 

@@ -9,7 +9,8 @@ use Tirian\Utils\Utils;
 class Harmony
 {
     const BOLD = "1";
-    const BLUE = "34";
+    const RED = "91";
+    const CYAN = "96";
     const GREY = "90";
 
     // order in the command list, groups that aren't here come last
@@ -81,7 +82,11 @@ class Harmony
     {
         // padded before it's coloured, the codes would count as length
         $usage = str_pad($class::$usage, $width - strlen($name . " "));
-        echo "  " . self::Color($name, self::BLUE) . " " . self::Color($usage, self::GREY) . "  " . $class::$description . "\n";
+        $color = self::CYAN;
+        if ($class::$dangerous) {
+            $color = self::RED;
+        }
+        echo "  " . self::Color($name, $color) . " " . self::Color($usage, self::GREY) . "  " . $class::$description . "\n";
         if (count($class::$flags) > 0) {
             echo "    " . self::Color(implode("  ", $class::$flags), self::GREY) . "\n";
         }

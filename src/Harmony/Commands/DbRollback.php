@@ -11,6 +11,7 @@ class DbRollback extends HarmonyCommand
     public static $group = "Database";
     public static $flags = ["--target=<version>", "--date=<date>", "--dry-run"];
     public static $description = "roll back the last migration";
+    public static $dangerous = true;
 
     function Run($params)
     {
