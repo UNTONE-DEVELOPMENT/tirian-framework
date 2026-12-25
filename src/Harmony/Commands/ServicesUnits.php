@@ -5,14 +5,14 @@ namespace Tirian\Harmony\Commands;
 use Tirian\Config\Project;
 use Tirian\Harmony\HarmonyCommand;
 use Tirian\Internals\Shell;
-use Tirian\Registries\Services;
 use Tirian\Utils\Utils;
 
 class ServicesUnits extends HarmonyCommand
 {
     public static $name = "services:units";
     public static $group = "Tasks and services";
-    public static $description = "print the systemd service that runs every bun service";
+    public static $description = "print the systemd service that runs cron and every bun service";
+    public static $allowInvalidConfig = true;
 
     function Run($params)
     {
@@ -21,11 +21,6 @@ class ServicesUnits extends HarmonyCommand
         $user = getenv("USER");
         if (function_exists("posix_geteuid")) {
             $user = posix_getpwuid(posix_geteuid())["name"];
-        }
-
-        if (count(Services::GetAll()) == 0) {
-            echo "This site has no services\n";
-            return 0;
         }
 
         $name = Project::Name() . "-services";
@@ -39,7 +34,9 @@ class ServicesUnits extends HarmonyCommand
         echo "ExecStart=$php $root/harmony service all\n";
         // it exits on purpose after a deploy, this brings it back on the new code
         echo "Restart=always\n";
-        echo "RestartSec=2\n\n";
+        echo "RestartSec=2\n";
+        // service all stops the rest itself, so a running task can finish
+        echo "KillMode=mixed\n\n";
         echo "[Install]\n";
         echo "WantedBy=multi-user.target\n\n";
 

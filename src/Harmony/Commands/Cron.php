@@ -12,7 +12,7 @@ class Cron extends HarmonyCommand
 {
     public static $name = "cron";
     public static $group = "Tasks and services";
-    public static $description = "run every task whose frequency has passed, meant to run every minute (see cron:units)";
+    public static $description = "run every task whose frequency has passed, meant to run every minute (see cron:run)";
 
     function Run($params)
     {

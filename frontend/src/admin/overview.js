@@ -34,7 +34,7 @@ function CronCard(title, cron, late) {
         if (cron !== null) {
             Time(cron, "admin__dim");
         } else {
-            D2.Text("span", "Set it up with harmony cron:units", "admin__dim");
+            D2.Text("span", "Set it up with harmony services:units", "admin__dim");
         }
     }, late, "/tirian/admin/tasks");
 }

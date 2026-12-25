@@ -194,7 +194,7 @@ export default class HealthCheck extends Service {
             if (this.fastTasks.length === 0 || this.config.DEV) {
                 return null;
             }
-            return "Fast cron was never set up, so these tasks never run: " + this.fastTasks.join(", ") + ". harmony cron:units prints the service to add.";
+            return "Fast cron was never set up, so these tasks never run: " + this.fastTasks.join(", ") + ". harmony services:units prints the service to add.";
         }
 
         if (pid !== "") {

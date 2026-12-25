@@ -100,7 +100,7 @@ class EnvCheck extends HarmonyCommand
         $fast = TaskRunner::FastStatus();
         if ($fast !== null && $fast["late"]) {
             $names = implode(", ", $fast["tasks"]);
-            echo "\nWarning: cron:fast isn't running, so these tasks never run: $names. harmony cron:units prints the service to set up\n";
+            echo "\nWarning: cron:fast isn't running, so these tasks never run: $names. harmony services:units prints the service to set up\n";
         }
 
         if (!$problems) {

@@ -12,7 +12,7 @@ class Service extends HarmonyCommand
 {
     public static $group = "Tasks and services";
     public static $usage = "[Name|all]";
-    public static $description = "run one bun service or all of them, no name lists them";
+    public static $description = "run one bun service, or cron and all of them, no name lists them";
 
     function Run($params)
     {
@@ -24,12 +24,12 @@ class Service extends HarmonyCommand
             return 0;
         }
 
-        Bun::Check();
         if ($params[0] == "all") {
             $runner = new ServiceRunner();
             return $runner->Run();
         }
 
+        Bun::Check();
         $command = Bun::ServiceCommand($params[0]);
         chdir(Utils::GetRootPath());
 

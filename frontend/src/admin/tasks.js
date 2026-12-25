@@ -78,12 +78,12 @@ export function ShowTasks(el) {
 
         if (CronIsLate(data.cron)) {
             content.push(D2.Div("admin__panel admin__warning", () => {
-                D2.Text("p", "Cron isn't running, so scheduled tasks won't start by themselves. harmony cron:units prints what to set up.");
+                D2.Text("p", "Cron isn't running, so scheduled tasks won't start by themselves. harmony services:units prints what to set up.");
             }));
         }
         if (data.fastCron !== null && data.fastCron.late) {
             content.push(D2.Div("admin__panel admin__warning", () => {
-                D2.Text("p", "Fast cron isn't running, so these won't start by themselves: " + data.fastCron.tasks.join(", ") + ". harmony cron:units prints the service to set up.");
+                D2.Text("p", "Fast cron isn't running, so these won't start by themselves: " + data.fastCron.tasks.join(", ") + ". harmony services:units prints the service to set up.");
             }));
         }
         if (data.tasks.length === 0) {

@@ -7,12 +7,12 @@ use Tirian\Harmony\HarmonyCommand;
 use Tirian\Internals\Bun;
 use Tirian\Internals\TaskRunner;
 
-// systemd starts this again whenever it exits, so exiting is how it recovers from anything
+// harmony service all starts this again whenever it exits, so exiting is how it recovers from anything
 class CronFast extends HarmonyCommand
 {
     public static $name = "cron:fast";
     public static $group = "Tasks and services";
-    public static $description = "keep running the tasks with a frequency under a minute (see cron:units)";
+    public static $description = "keep running the tasks with a frequency under a minute (see service all)";
 
     // still using this much between tasks means something is leaking
     const MEMORY_LIMIT = 67108864;
@@ -24,7 +24,7 @@ class CronFast extends HarmonyCommand
         // timings are kept until the process ends, in dev that never stops growing
         Timings::$enabled = false;
 
-        // systemctl stop lets the current task finish
+        // stopping lets the current task finish
         if (function_exists("pcntl_signal")) {
             pcntl_async_signals(true);
             pcntl_signal(SIGTERM, function () {
@@ -35,7 +35,7 @@ class CronFast extends HarmonyCommand
         // usually already there from the last deploy, only a change means restart
         $restart = Bun::LastRestart();
 
-        // exiting without any would only make systemd start it over and over
+        // exiting without any would only make it start over and over
         $tasks = TaskRunner::FastTasks();
         if (count($tasks) == 0) {
             echo "No tasks with a frequency under a minute, waiting for a deploy that adds one\n";
