@@ -1,3 +1,5 @@
+import { ReadObjects } from "../objects/index.js";
+
 // data php printed with View::PageData, parsed once so changes made to it stick around for the page
 const cache = new WeakMap();
 
@@ -7,7 +9,7 @@ export function PageData(key, fallback) {
         return fallback;
     }
     if (!cache.has(element)) {
-        cache.set(element, JSON.parse(element.textContent));
+        cache.set(element, ReadObjects(JSON.parse(element.textContent)));
     }
     return cache.get(element);
 }

@@ -72,6 +72,17 @@ class Assets
         return $html;
     }
 
+    // the same for an entry the site's own vite.config.js added to build.rollupOptions.input
+    // the css of everything it imports goes first, so its own wins
+    static function SiteEntryTags($entry)
+    {
+        $html = self::BundleTags([self::EntryKey($entry)], true);
+        if (self::Dev() !== null) {
+            $html .= self::ReloadTag(self::Dev()["reload"]);
+        }
+        return $html;
+    }
+
     // what the page router loads for a view by itself
     // kind is view (exports a View), styles (only imports css), plain (runs on its own) or none
     static function PageFiles($name)
@@ -165,7 +176,7 @@ class Assets
     }
 
     // $entries are manifest keys
-    private static function BundleTags($entries)
+    private static function BundleTags($entries, $importsFirst = false)
     {
         $manifest = self::Manifest();
         $css = [];
@@ -173,7 +184,7 @@ class Assets
         $scripts = [];
         $seen = [];
         foreach ($entries as $entry) {
-            self::Collect($manifest, $entry, $css, $preload, $seen);
+            self::Collect($manifest, $entry, $css, $preload, $seen, $importsFirst);
             $scripts[$entry] = $manifest[$entry]["file"];
         }
 
@@ -194,7 +205,7 @@ class Assets
     }
 
     // css of the entry and of every chunk it imports, chunks go to preload
-    private static function Collect($manifest, $key, &$css, &$preload, &$seen)
+    private static function Collect($manifest, $key, &$css, &$preload, &$seen, $importsFirst = false)
     {
         if (isset($seen[$key])) {
             return;
@@ -206,20 +217,28 @@ class Assets
         }
         $item = $manifest[$key];
 
-        if (isset($item["css"])) {
-            foreach ($item["css"] as $file) {
-                if (!in_array($file, $css)) {
-                    $css[] = $file;
-                }
-            }
+        if (!$importsFirst) {
+            self::AddCss($item, $css);
         }
         if (isset($item["imports"])) {
             foreach ($item["imports"] as $import) {
-                self::Collect($manifest, $import, $css, $preload, $seen);
+                self::Collect($manifest, $import, $css, $preload, $seen, $importsFirst);
                 $file = $manifest[$import]["file"];
                 if (!in_array($file, $preload)) {
                     $preload[] = $file;
                 }
+            }
+        }
+        if ($importsFirst) {
+            self::AddCss($item, $css);
+        }
+    }
+
+    private static function AddCss($item, &$css)
+    {
+        foreach ($item["css"] ?? [] as $file) {
+            if (!in_array($file, $css)) {
+                $css[] = $file;
             }
         }
     }

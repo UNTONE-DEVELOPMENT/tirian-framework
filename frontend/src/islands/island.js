@@ -1,3 +1,5 @@
+import { ReadObjects } from "../objects/index.js";
+
 // shared by every <x-island> element, the framework adapters only mount and unmount
 
 // island name from the glob keys, "./JS/Islands/Forms/Login.jsx" -> "Forms/Login"
@@ -17,7 +19,7 @@ function ReadProps(el) {
     // set by View::Island, kept on the element so moving the island doesn't lose it
     const json = el.querySelector(':scope > script[type="application/json"]');
     if (json) {
-        el.islandProps = JSON.parse(json.textContent);
+        el.islandProps = ReadObjects(JSON.parse(json.textContent));
         json.remove();
     }
 
@@ -28,7 +30,7 @@ function ReadProps(el) {
 
     let extraProps = el.getAttribute("props");
     if (extraProps) {
-        extraProps = JSON.parse(extraProps);
+        extraProps = ReadObjects(JSON.parse(extraProps));
         for (let prop in extraProps) {
             props[prop] = extraProps[prop];
         }

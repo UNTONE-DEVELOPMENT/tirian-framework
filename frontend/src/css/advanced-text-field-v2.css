@@ -28,6 +28,15 @@ advanced-text-field-v2 {
             opacity: 0.8;
         }
     }
+
+    .toastui-editor-md-preview [hidden] {
+        display: none;
+    }
+
+    .user-text-preview {
+        padding: 8px 0px;
+        overflow-wrap: anywhere;
+    }
 }
 
 .toastui-editor-popup-body > div .toastui-editor-tabs {

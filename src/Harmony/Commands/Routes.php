@@ -13,9 +13,19 @@ class Routes extends HarmonyCommand
 
     function Run($params)
     {
+        $this->Show(Routing::Collect());
+
+        foreach (Routing::$hosts as $host) {
+            echo "\n" . implode(", ", $host["patterns"]) . "\n";
+            $this->Show(Routing::CollectHost($host));
+        }
+    }
+
+    private function Show($routes)
+    {
         $root = Utils::GetRootPath() . "/";
 
-        foreach (Routing::Collect() as $route) {
+        foreach ($routes as $route) {
             $keys = $route["block"]()->Keys();
             $target = str_replace($root, "", $route["target"]);
 

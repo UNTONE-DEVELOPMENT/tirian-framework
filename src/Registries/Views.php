@@ -54,7 +54,14 @@ class Views extends FilePathRegistry
         return $result;
     }
 
+    // the ones in some other folder, for hosts from Routing::AddHost
+    static function In($folder)
+    {
+        return static::Scan([$folder, null]);
+    }
+
     // the view's name for its js and css, from where the file sits: Admin/UserList.php is Admin.UserList
+    // on a host its name is in front, Hosts/Shop/Views/Cart.php is Shop.Cart
     static function NameOf($file)
     {
         foreach (array_reverse(static::Roots()) as $root) {
@@ -62,8 +69,11 @@ class Views extends FilePathRegistry
             if (!str_starts_with($file, $base)) {
                 continue;
             }
-            $name = substr($file, strlen($base), -4);
-            return str_replace("/", ".", $name);
+            $name = str_replace("/", ".", substr($file, strlen($base), -4));
+            if ($root[1] !== null) {
+                $name = $root[1] . "." . $name;
+            }
+            return $name;
         }
         return basename($file, ".php");
     }

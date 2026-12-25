@@ -68,6 +68,10 @@ class View
         if (!Session::IsEnabled() || headers_sent()) {
             return;
         }
+        // logging in happens on the site itself
+        if (Routing::$host !== null) {
+            return;
+        }
         // sitemaps, fragments and other things that aren't pages
         if (self::$layoutName == "" || ($_SERVER["HTTP_SEC_FETCH_DEST"] ?? "") == "iframe") {
             return;

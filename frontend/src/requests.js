@@ -1,4 +1,5 @@
 import { D2 } from "./d2.js";
+import { ReadObjects } from "./objects/index.js";
 import { Overlay } from "./ui/overlay.js";
 import { LoaderOverlay } from "./ui/loader-overlay.js";
 import { deleteFromDB, getFromDB, openDB, putInDB } from "./utils/indexeddb.js";
@@ -538,7 +539,7 @@ async function doRequest(method, url, body = null, options = {}) {
             let isJson = true;
             try {
                 data = JSON.parse(text);
-                if (data && data.content) data.content = unpack(data.content);
+                if (data && data.content) data.content = ReadObjects(unpack(data.content));
             } catch {
                 data = text; // non-json response
                 isJson = false;
@@ -692,7 +693,13 @@ export async function DoRequestCache(method, url, data = null, ttl = DEFAULT_CAC
     const cached = await getFromDB(db, key);
 
     if (cached) {
-        if (now - cached.timestamp < ttl * 1000) return cached.response;
+        if (now - cached.timestamp < ttl * 1000) {
+            // indexeddb only keeps the data, not the classes
+            if (cached.response?.content) {
+                cached.response.content = ReadObjects(cached.response.content);
+            }
+            return cached.response;
+        }
         await deleteFromDB(db, key);
     }
 

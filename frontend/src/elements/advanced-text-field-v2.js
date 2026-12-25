@@ -3,11 +3,14 @@
 
 import "../css/advanced-text-field-v2.css";
 import { D2 } from "../d2.js";
+import { RenderUserText } from "../user-text/index.js";
+import { debounce } from "../utils/debounce.js";
 import { GetSetting, SetSetting } from "../utils/settings.js";
 
 const DEFAULT_HEIGHT = "500px";
 const MIN_HEIGHT = 200;
 const KEY_STEP = 20;
+const PREVIEW_DELAY = 700;
 
 let urlTabHack = false;
 
@@ -72,7 +75,46 @@ export default class AdvancedTextFieldV2 extends HTMLElement {
             theme: "dark"
         });
 
+        if (this.hasAttribute("user-text")) {
+            this.useServerPreview();
+        }
+
         this.appendChild(this.createResizeHandle());
+    }
+
+    // the editor's own preview doesn't know about mentions or which html is allowed
+    useServerPreview() {
+        const preview = this.querySelector(".toastui-editor-md-preview");
+        const own = preview.querySelector(".toastui-editor-contents");
+        const content = D2.Div("user-text-preview " + this.getAttribute("user-text"));
+        preview.appendChild(content);
+        let latest = "";
+
+        const update = async () => {
+            const text = this.getContent();
+            latest = text;
+            const html = await RenderUserText(text);
+            if (latest !== text) {
+                return;
+            }
+            // better than nothing when the server can't
+            own.hidden = html !== null;
+            content.hidden = html === null;
+            if (html !== null) {
+                content.innerHTML = html;
+            }
+        };
+        this.editor.on("change", debounce(update, PREVIEW_DELAY));
+        update();
+
+        // theirs goes by the elements in their own preview
+        this.editor.removeToolbarItem("scrollSync");
+        this.editor.exec("toggleScrollSync", { active: false });
+        const writing = this.querySelector(".toastui-editor-md-container .ProseMirror");
+        writing.addEventListener("scroll", () => {
+            const position = writing.scrollTop / (writing.scrollHeight - writing.clientHeight);
+            preview.scrollTop = position * (preview.scrollHeight - preview.clientHeight);
+        });
     }
 
     getDefaultHeight() {

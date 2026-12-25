@@ -33,6 +33,12 @@ class Routing
     static $routingTiming = null;
     // routes added in code: [method, path, callable, label, type]
     static $added = [];
+    // other hosts from AddHost: patterns, name and shared
+    static $hosts = [];
+    // the name of the one this request is for, null is the site itself
+    static $host = null;
+    // its {name} parts
+    static $hostArguments = [];
 
     static function IsApi()
     {
@@ -70,6 +76,38 @@ class Routing
         }, $label, "redirect"];
     }
 
+    // for boot.php, like AddHost("{shop}.example.com", "Shop"). the host then only has the routes in site/Routes/Hosts/Shop
+    // $patterns can be a list, {name} is one part of the host and ports don't count
+    // $shared are paths of the site it has too, like ["/api/search"]
+    static function AddHost($patterns, $name, $shared = [])
+    {
+        self::$hosts[] = ["patterns" => (array)$patterns, "name" => $name, "shared" => $shared];
+    }
+
+    // which one a Host header is for, null when it's the site
+    static function FindHost($header)
+    {
+        $header = strtolower(preg_replace('/:\d+$/', '', $header));
+        foreach (self::$hosts as $host) {
+            foreach ($host["patterns"] as $pattern) {
+                $pattern = strtolower(preg_replace('/:\d+$/', '', $pattern));
+                preg_match_all('/\{(\w+)\}/', $pattern, $names);
+                $regex = preg_replace('/\\\{\w+\\\}/', '([^.]+)', preg_quote($pattern, "#"));
+                if (!preg_match("#^" . $regex . "$#D", $header, $values)) {
+                    continue;
+                }
+                $host["arguments"] = array_combine($names[1], array_slice($values, 1));
+                return $host;
+            }
+        }
+        return null;
+    }
+
+    private static function HostFolder($host)
+    {
+        return Utils::GetRoutesPath() . "/Hosts/" . $host["name"];
+    }
+
     // paths written in code aren't regexes, a (.*) would never match
     private static function CheckPath($path, $where)
     {
@@ -79,12 +117,10 @@ class Routing
         }
     }
 
-    // every route the app has: method, path, type, target and a handler
-    static function Collect()
+    private static function ViewRoutes($views)
     {
         $routes = [];
-
-        foreach (Views::GetAll() as $path => $file) {
+        foreach ($views as $path => $file) {
             if (!Views::IsRouted($path)) {
                 continue;
             }
@@ -101,6 +137,58 @@ class Routing
                 },
             ];
         }
+        return $routes;
+    }
+
+    private static function ApiRoutes($files)
+    {
+        $routes = [];
+        foreach ($files as $path => $file) {
+            if (!ApiRegistry::IsRouted($path)) {
+                continue;
+            }
+            $routes[] = [
+                "method" => "POST",
+                "path" => $path,
+                "type" => "api",
+                "target" => $file,
+                "block" => function () use ($file) {
+                    return RouteBlock::Load($file);
+                },
+                "handler" => function () use ($path, $file) {
+                    self::HandleApi($path, $file);
+                },
+            ];
+        }
+        return $routes;
+    }
+
+    // every route a host from AddHost has: the ones in its folder and the shared ones
+    static function CollectHost($host)
+    {
+        $folder = self::HostFolder($host);
+        if (!is_dir($folder)) {
+            throw new RuntimeException("Host " . $host["name"] . " has no routes, expected a folder at " . $folder);
+        }
+
+        $routes = array_merge(self::ViewRoutes(Views::In($folder . "/Views")), self::ApiRoutes(ApiRegistry::In($folder . "/Api")));
+        $missing = $host["shared"];
+        foreach (self::Collect() as $route) {
+            if (in_array($route["path"], $host["shared"])) {
+                $routes[] = $route;
+                $missing = array_diff($missing, [$route["path"]]);
+            }
+        }
+        if (count($missing) > 0) {
+            throw new RuntimeException("Host " . $host["name"] . " shares routes the site doesn't have: " . implode(", ", $missing));
+        }
+        return self::Sort($routes);
+    }
+
+    // every route the app has: method, path, type, target and a handler
+    static function Collect()
+    {
+        $routes = self::ViewRoutes(Views::GetAll());
 
         foreach (Content::All() as $path => $page) {
             if (Views::Has($path) && Views::IsRouted($path)) {
@@ -122,23 +210,7 @@ class Routing
             ];
         }
 
-        foreach (ApiRegistry::GetAll() as $path => $file) {
-            if (!ApiRegistry::IsRouted($path)) {
-                continue;
-            }
-            $routes[] = [
-                "method" => "POST",
-                "path" => $path,
-                "type" => "api",
-                "target" => $file,
-                "block" => function () use ($file) {
-                    return RouteBlock::Load($file);
-                },
-                "handler" => function () use ($path, $file) {
-                    self::HandleApi($path, $file);
-                },
-            ];
-        }
+        $routes = array_merge($routes, self::ApiRoutes(ApiRegistry::GetAll()));
 
         foreach (DataControllers::GetAll() as $name => $class) {
             $ref = new ReflectionClass($class);
@@ -212,6 +284,11 @@ class Routing
             ];
         }
 
+        return self::Sort($routes);
+    }
+
+    private static function Sort($routes)
+    {
         foreach ($routes as $route) {
             $catchAll = strpos($route["path"], "*}");
             if ($catchAll !== false && $catchAll != strlen($route["path"]) - 2) {
@@ -283,7 +360,16 @@ class Routing
         $method = $_SERVER['REQUEST_METHOD'] ?? "GET";
 
         $timing = new Timings("routing files");
-        $routes = self::Collect();
+        $host = self::FindHost($_SERVER['HTTP_HOST'] ?? "");
+        if ($host === null) {
+            $routes = self::Collect();
+        } else {
+            self::$host = $host["name"];
+            self::$hostArguments = $host["arguments"];
+            $routes = self::CollectHost($host);
+            // so its own *404.php is the one that's used
+            Views::AddRoot(self::HostFolder($host) . "/Views", $host["name"]);
+        }
         $timing->Finish();
 
         foreach ($routes as $route) {

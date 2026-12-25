@@ -50,6 +50,17 @@ class Permissions
         return $default;
     }
 
+    // like Has, but blocks don't count. for who someone is, like a moderator who's muted right now
+    static function Granted($permission, $userId)
+    {
+        foreach (self::GroupsFor($userId) as $group) {
+            if (self::InList($permission, $group["Allowed"])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // call this after changing what a user can do, so the rest of the request knows
     static function Forget($userId)
     {

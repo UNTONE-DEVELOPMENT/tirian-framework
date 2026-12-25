@@ -4,11 +4,13 @@ namespace Tirian\Database;
 
 use RuntimeException;
 use Tirian\Config\Project;
+use Tirian\Objects\DataObject;
+use Tirian\Registries\DataObjects;
 use Tirian\Registries\DbViews;
 
 class ViewManager
 {
-    // creates every view, then drops DYN_ and ACT_ views that no longer exist
+    // creates every view, then drops DYN_, ACT_ and OBJ_ views that no longer exist
     static function Sync()
     {
         $synced = [];
@@ -27,7 +29,17 @@ class ViewManager
             $synced[] = $name;
         }
 
-        $existing = Connection::execSimpleSelect("SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE 'DYN\\_%' OR TABLE_NAME LIKE 'ACT\\_%')");
+        // data objects last, they can use all of the others
+        foreach (DataObjects::GetAll() as $class) {
+            if (!is_subclass_of($class, DataObject::class)) {
+                throw new RuntimeException("$class has to extend Tirian\\Objects\\DataObject");
+            }
+            $name = $class::ViewName();
+            self::Create($name, (new $class())->Select());
+            $synced[] = $name;
+        }
+
+        $existing = Connection::execSimpleSelect("SELECT TABLE_NAME FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE() AND (TABLE_NAME LIKE 'DYN\\_%' OR TABLE_NAME LIKE 'ACT\\_%' OR TABLE_NAME LIKE 'OBJ\\_%')");
         foreach ($existing as $row) {
             $name = $row["TABLE_NAME"];
             if (in_array($name, $synced)) {
