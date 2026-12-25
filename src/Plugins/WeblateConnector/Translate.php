@@ -140,7 +140,7 @@ class Translate
                 }
 
                 // app/Profiles/Goals.php and app/Rankings.php are mostly used by the pages with the same name
-                if (preg_match('#^(?:app|site/DataControllers)/([A-Za-z0-9_]+)#', $file, $match)) {
+                if (preg_match('#^(?:app|site/DataControllers|site/Routes/Api)/([A-Za-z0-9_]+)#', $file, $match)) {
                     foreach ($routes['sections'][Utils::SnakeCase($match[1])] ?? [] as $pattern) {
                         $patterns[] = $pattern;
                     }

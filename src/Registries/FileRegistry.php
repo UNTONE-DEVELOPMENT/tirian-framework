@@ -23,15 +23,22 @@ abstract class FileRegistry
     }
 
     // turns a file into [key, value], or null to skip it
+    // Single/PortfolioKeys.php is Single.PortfolioKeys, class Site\Tasks\Single\PortfolioKeys
     protected static function Entry($file, $root)
     {
-        return [basename($file, ".php"), static::ClassFor($file, $root)];
+        return [str_replace("/", ".", self::NameIn($file, $root)), static::ClassFor($file, $root)];
+    }
+
+    // where a file is in its root, without the .php
+    private static function NameIn($file, $root)
+    {
+        return substr($file, strlen(rtrim($root[0], "/") . "/"), -4);
     }
 
     // class name for a file, loads the file if composer doesn't know the namespace
     protected static function ClassFor($file, $root)
     {
-        $class = $root[1] . "\\" . basename($file, ".php");
+        $class = $root[1] . "\\" . str_replace("/", "\\", self::NameIn($file, $root));
         if (!class_exists($class)) {
             require_once $file;
         }

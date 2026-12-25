@@ -14,6 +14,9 @@ class Api extends Views
     // same as views, but everything lives under /api
     protected static function Entry($file, $root)
     {
+        if (ApiRoutes::IsClass($file)) {
+            return null;
+        }
         $entry = parent::Entry($file, $root);
         $path = $entry[0];
         if ($path == "/") {

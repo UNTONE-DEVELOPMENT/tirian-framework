@@ -10,6 +10,7 @@ use Throwable;
 use Tirian\API\API;
 use Tirian\API\Response;
 use Tirian\Config\FrameworkConfig;
+use Tirian\Data\DataController;
 use Tirian\Debug\Timings;
 use Tirian\Frontend\Content;
 use Tirian\Frontend\ServiceWorker;
@@ -18,6 +19,7 @@ use Tirian\Frontend\Vite;
 use Tirian\Internals\RouteBlock;
 use Tirian\Internals\Router;
 use Tirian\Registries\Api as ApiRegistry;
+use Tirian\Registries\ApiRoutes;
 use Tirian\Registries\DataControllers;
 use Tirian\Registries\Views;
 use Tirian\RouteExtensions\Cors;
@@ -168,6 +170,53 @@ class Routing
         return $routes;
     }
 
+    // every #[API] method of these, name => class
+    private static function ClassRoutes($classes)
+    {
+        $routes = [];
+        foreach ($classes as $name => $class) {
+            $ref = new ReflectionClass($class);
+            $onlyData = is_subclass_of($class, DataController::class);
+            // Profiles.Banners is /profiles/banners
+            $basePath = "/" . str_replace(".", "/", Utils::SnakeCase($name));
+            if (!$onlyData && $class::$path != "") {
+                $basePath = "/" . trim($class::$path, "/");
+            }
+
+            foreach ($ref->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
+                $attrs = $method->getAttributes(API::class);
+                if (empty($attrs)) {
+                    continue;
+                }
+                if ($onlyData) {
+                    throw new RuntimeException("$class::" . $method->getName() . " can't be a route, those go in site/Routes/Api now");
+                }
+                if (strtolower($method->getName()) == "scrubuser") {
+                    throw new RuntimeException("$class::ScrubUser can't be a route, it deletes everything a user has");
+                }
+
+                $attr = $attrs[0]->newInstance();
+                $path = "/api" . $basePath . "/" . ltrim($attr->path, "/");
+                $path = rtrim($path, "/");
+                self::CheckPath($path, $class . "::" . $method->getName());
+
+                $routes[] = [
+                    "method" => strtoupper($attr->method),
+                    "path" => $path,
+                    "type" => "data",
+                    "target" => $class . "::" . $method->getName(),
+                    "block" => function () use ($attr, $class, $method) {
+                        return RouteBlock::FromArray($attr->route, $class . "::" . $method->getName());
+                    },
+                    "handler" => function () use ($path, $class, $method, $attr) {
+                        self::HandleData($path, $class, $method, $attr);
+                    },
+                ];
+            }
+        }
+        return $routes;
+    }
+
     // every route a host from AddHost has: the ones in its folder and the shared ones
     static function CollectHost($host)
     {
@@ -177,6 +226,7 @@ class Routing
         }
 
         $routes = array_merge(self::ViewRoutes(Views::In($folder . "/Views")), self::ApiRoutes(ApiRegistry::In($folder . "/Api")));
+        $routes = array_merge($routes, self::ClassRoutes(ApiRoutes::In($folder . "/Api", "Site\\Routes\\Hosts\\" . str_replace("/", "\\", $host["name"]) . "\\Api")));
         $missing = $host["shared"];
         foreach (self::Collect() as $route) {
             if (in_array($route["path"], $host["shared"])) {
@@ -217,41 +267,7 @@ class Routing
 
         $routes = array_merge($routes, self::ApiRoutes(ApiRegistry::GetAll()));
 
-        foreach (DataControllers::GetAll() as $name => $class) {
-            $ref = new ReflectionClass($class);
-            $basePath = "/" . Utils::SnakeCase($name);
-            if ($class::$path != "") {
-                $basePath = "/" . trim($class::$path, "/");
-            }
-
-            foreach ($ref->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-                $attrs = $method->getAttributes(API::class);
-                if (empty($attrs)) {
-                    continue;
-                }
-                if (strtolower($method->getName()) == "scrubuser") {
-                    throw new RuntimeException("$class::ScrubUser can't be a route, it deletes everything a user has");
-                }
-
-                $attr = $attrs[0]->newInstance();
-                $path = "/api" . $basePath . "/" . ltrim($attr->path, "/");
-                $path = rtrim($path, "/");
-                self::CheckPath($path, $class . "::" . $method->getName());
-
-                $routes[] = [
-                    "method" => strtoupper($attr->method),
-                    "path" => $path,
-                    "type" => "data",
-                    "target" => $class . "::" . $method->getName(),
-                    "block" => function () use ($attr, $class, $method) {
-                        return RouteBlock::FromArray($attr->route, $class . "::" . $method->getName());
-                    },
-                    "handler" => function () use ($path, $class, $method, $attr) {
-                        self::HandleData($path, $class, $method, $attr);
-                    },
-                ];
-            }
-        }
+        $routes = array_merge($routes, self::ClassRoutes(ApiRoutes::GetAll()), self::ClassRoutes(DataControllers::GetAll()));
 
         if (ServiceWorker::Exists()) {
             $routes[] = [
