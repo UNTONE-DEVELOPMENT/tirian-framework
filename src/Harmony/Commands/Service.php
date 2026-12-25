@@ -4,14 +4,15 @@ namespace Tirian\Harmony\Commands;
 
 use Tirian\Harmony\HarmonyCommand;
 use Tirian\Internals\Bun;
+use Tirian\Internals\ServiceRunner;
 use Tirian\Registries\Services;
 use Tirian\Utils\Utils;
 
 class Service extends HarmonyCommand
 {
     public static $group = "Tasks and services";
-    public static $usage = "[Name]";
-    public static $description = "run a bun service, no name lists them";
+    public static $usage = "[Name|all]";
+    public static $description = "run one bun service or all of them, no name lists them";
 
     function Run($params)
     {
@@ -24,6 +25,11 @@ class Service extends HarmonyCommand
         }
 
         Bun::Check();
+        if ($params[0] == "all") {
+            $runner = new ServiceRunner();
+            return $runner->Run();
+        }
+
         $command = Bun::ServiceCommand($params[0]);
         chdir(Utils::GetRootPath());
 

@@ -9,6 +9,7 @@ use RuntimeException;
 use Throwable;
 use Tirian\API\API;
 use Tirian\API\Response;
+use Tirian\Config\FrameworkConfig;
 use Tirian\Debug\Timings;
 use Tirian\Frontend\Content;
 use Tirian\Frontend\ServiceWorker;
@@ -87,7 +88,11 @@ class Routing
     // which one a Host header is for, null when it's the site
     static function FindHost($header)
     {
-        $header = strtolower(preg_replace('/:\d+$/', '', $header));
+        $header = rtrim(strtolower(preg_replace('/:\d+$/', '', $header)), ".");
+        // the site's own address always stays the site, whatever the patterns say
+        if ($header == "" || $header == strtolower((string)parse_url(FrameworkConfig::Get("URL"), PHP_URL_HOST))) {
+            return null;
+        }
         foreach (self::$hosts as $host) {
             foreach ($host["patterns"] as $pattern) {
                 $pattern = strtolower(preg_replace('/:\d+$/', '', $pattern));

@@ -207,7 +207,7 @@ class Bun
         return filemtime($file);
     }
 
-    // services pick this up within a few seconds and exit, systemd starts them again
+    // services pick this up within a few seconds and exit, harmony service all starts them again
     // so does cron:fast, when it's for all of them
     // no name restarts all of them
     static function RestartServices($name = null)

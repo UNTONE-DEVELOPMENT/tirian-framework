@@ -8,7 +8,7 @@ const name = process.env.TIRIAN_SERVICE;
 const root = process.env.TIRIAN_ROOT;
 const config = JSON.parse(process.env.TIRIAN_CONFIG);
 
-// deploys touch this, services exit and systemd starts them on the new code
+// deploys touch this, services exit and harmony service all starts them on the new code
 const RESTART_MARKER = root + "/storage/services.restart";
 // the admin restarts one service at a time with this one
 const OWN_RESTART_MARKER = root + "/storage/services/" + name + ".restart";

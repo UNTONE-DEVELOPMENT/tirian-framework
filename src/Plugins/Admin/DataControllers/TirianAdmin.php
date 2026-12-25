@@ -122,7 +122,7 @@ class TirianAdmin extends DataController
         if (!is_string($name) || !Services::Has($name)) {
             return Response::UserError("That service doesn't exist");
         }
-        // systemd is what starts them again, nothing does in dev
+        // harmony service all is what starts them again, nothing does in dev
         if (FrameworkConfig::IsDev()) {
             return Response::UserError("Services can't be restarted from here in dev, harmony dev restarts them when their files change");
         }
