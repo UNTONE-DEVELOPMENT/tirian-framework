@@ -148,6 +148,35 @@ class Connection
         return $rows;
     }
 
+    // the same with :names instead of ?, for queries that get put together from pieces
+    public static function advExecSelect(string $query, array $params = [], $cacheKey = "", $cacheLength = 0): array
+    {
+        $types = "";
+        $values = [];
+        $query = preg_replace_callback('/:\w+/', function ($match) use ($params, &$types, &$values) {
+            $name = $match[0];
+            // could be a time or something else in the query itself
+            if (!array_key_exists($name, $params)) {
+                return $name;
+            }
+            $value = $params[$name];
+            if (is_bool($value)) {
+                $value = (int)$value;
+            }
+            if (is_int($value)) {
+                $types .= "i";
+            } elseif (is_float($value)) {
+                $types .= "d";
+            } else {
+                $types .= "s";
+            }
+            $values[] = $value;
+            return "?";
+        }, $query);
+
+        return self::execSelect($query, $types, $values, $cacheKey, $cacheLength);
+    }
+
     public static function execSimpleSelect($strQuery, $cacheKey = "", $cacheLength = 0): ?array
     {
         $finalKey = null;

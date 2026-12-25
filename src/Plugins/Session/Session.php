@@ -33,6 +33,9 @@ class Session extends Plugin
         if ($this->Option("read_cookie") !== null && !is_callable($this->Option("read_cookie"))) {
             throw new RuntimeException("Session option 'read_cookie' has to be a callable like [\\App\\OldCookie::class, 'Read']");
         }
+        if ($this->Option("can_use") !== null && !is_callable($this->Option("can_use"))) {
+            throw new RuntimeException("Session option 'can_use' has to be a callable like [\\App\\Auth::class, 'CanUse']");
+        }
 
         $this->Key("SESSION_COOKIE", "string", default: "session");
         $this->Key("SESSION_LIFETIME", "int", default: 2592000);
@@ -272,7 +275,7 @@ class Session extends Plugin
         // the cookie's order matters, the first one is the active account
         foreach ($keys as $index => $key) {
             foreach ($rows as $row) {
-                if ($row["Key"] == $hashes[$index]) {
+                if ($row["Key"] == $hashes[$index] && $this->CanUse($row["User_ID"])) {
                     $row["Raw_Key"] = $key;
                     $this->sessions[] = $row;
                 }
@@ -285,6 +288,15 @@ class Session extends Plugin
         if (count($this->sessions) > 0) {
             $this->Touch();
         }
+    }
+
+    // the site can say no to someone who's logged in already, like when they get banned
+    private function CanUse($userId)
+    {
+        if ($this->Option("can_use") === null) {
+            return true;
+        }
+        return call_user_func($this->Option("can_use"), (int)$userId) === true;
     }
 
     private function MaxAccounts()

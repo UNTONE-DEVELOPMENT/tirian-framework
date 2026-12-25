@@ -4,8 +4,10 @@ import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { cssFunctions, cssFunctionsPlugin } from "./css-functions.js";
 import { BuildIconFont, IconFontCss, SvgToGlyph } from "./icon-font.js";
 import { pageRouterPlugin } from "./page-router.js";
+import { serviceWorkerPlugin } from "./service-worker.js";
 import { translationsPlugins } from "./translations.js";
 
 // the package is usually a symlink out of node_modules, so plain imports of
@@ -370,6 +372,8 @@ export async function tirian(overrides = {}, modify = null) {
         plugins.push(svelteModule.svelte());
     }
 
+    plugins.push(cssFunctionsPlugin(root));
+    plugins.push(serviceWorkerPlugin(root, vite));
     plugins.push(brandIconsPlugin());
     plugins.push(siteIconsPlugin(root));
 
@@ -409,6 +413,9 @@ export async function tirian(overrides = {}, modify = null) {
         // dev and prod are the same build, php serves public/dist either way
         base: "/dist/",
         plugins,
+        css: {
+            postcss: cssFunctions,
+        },
         resolve: {
             // the tirian package is a workspace symlink into vendor, so imports from inside it
             // would find their own copies of these, there must only ever be the site's

@@ -10,7 +10,6 @@ use Tirian\Frontend\View;
 use Tirian\Frontend\Vite;
 use Tirian\Permissions;
 use Tirian\Plugin;
-use Tirian\Plugins\OauthLogin\OauthLogin;
 use Tirian\Plugins\Session\Session;
 use Tirian\Plugins\Translations\Translations;
 use Tirian\Routing;
@@ -76,7 +75,7 @@ class PageRouter extends Plugin
         if (!$swap || $_SERVER['HTTP_X_TIRIAN_PAGE'] !== $layout) {
             throw self::Stop(["route" => "reload"]);
         }
-        OauthLogin::RememberPage();
+        View::PageShown();
         // nothing around it is needed, so the layouts stop here
         throw self::Stop([
             "route" => "page",

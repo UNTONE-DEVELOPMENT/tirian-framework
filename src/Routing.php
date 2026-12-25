@@ -11,7 +11,9 @@ use Tirian\API\API;
 use Tirian\API\Response;
 use Tirian\Debug\Timings;
 use Tirian\Frontend\Content;
+use Tirian\Frontend\ServiceWorker;
 use Tirian\Frontend\View;
+use Tirian\Frontend\Vite;
 use Tirian\Internals\RouteBlock;
 use Tirian\Internals\Router;
 use Tirian\Registries\Api as ApiRegistry;
@@ -169,6 +171,23 @@ class Routing
                     },
                 ];
             }
+        }
+
+        if (ServiceWorker::Exists()) {
+            $routes[] = [
+                "method" => "GET",
+                "path" => "/sw.js",
+                "type" => "frontend",
+                "target" => Vite::Dir() . "/src/sw.js",
+                "block" => function () {
+                    return new RouteBlock();
+                },
+                "handler" => function () {
+                    self::$path = "/sw.js";
+                    View::$name = self::NameFor("/sw.js");
+                    ServiceWorker::Serve();
+                },
+            ];
         }
 
         foreach (self::$added as $added) {

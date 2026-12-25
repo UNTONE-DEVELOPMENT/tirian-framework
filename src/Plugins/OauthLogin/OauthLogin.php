@@ -5,7 +5,6 @@ namespace Tirian\Plugins\OauthLogin;
 use RuntimeException;
 use Tirian\API\Response;
 use Tirian\Config\FrameworkConfig;
-use Tirian\Frontend\View;
 use Tirian\Plugin;
 use Tirian\Plugins\Session\Session;
 use Tirian\Registries\Views;
@@ -98,31 +97,10 @@ class OauthLogin extends Plugin
     // runs for every page that gets shown, so logging in goes back to the last one
     static function RememberPage()
     {
-        if (!self::IsEnabled() || headers_sent()) {
-            return;
-        }
-        // sitemaps, fragments and other things that aren't pages
-        if (View::$layoutName == "" || ($_SERVER["HTTP_SEC_FETCH_DEST"] ?? "") == "iframe") {
-            return;
-        }
-        if (http_response_code() >= 400 || self::IsShared()) {
+        if (!self::IsEnabled()) {
             return;
         }
         Session::RememberPath(null, 0);
-    }
-
-    // a cookie would end up in a cache, or stop the page from being cached
-    private static function IsShared()
-    {
-        if (Session::IsBlocked()) {
-            return true;
-        }
-        foreach (headers_list() as $header) {
-            if (stripos($header, "Cache-Control: public") === 0) {
-                return true;
-            }
-        }
-        return false;
     }
 
     // /login sends the visitor to the provider

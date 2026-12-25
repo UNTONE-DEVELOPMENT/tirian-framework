@@ -12,6 +12,7 @@ use Tirian\Permissions;
 use Tirian\Plugins\ErrorCollector\ErrorCollector;
 use Tirian\Plugins\OauthLogin\OauthLogin;
 use Tirian\Plugins\PageRouter\PageRouter;
+use Tirian\Plugins\Registration\Registration;
 use Tirian\Plugins\Session\Session;
 use Tirian\Plugins\Translations\Translations;
 use Tirian\Plugins\WeblateConnector\WeblateConnector;
@@ -57,8 +58,42 @@ class View
         if (PageRouter::IsPartial()) {
             return PageRouter::Reload();
         }
-        OauthLogin::RememberPage();
+        self::PageShown();
         return DebugPanel::Inject($content);
+    }
+
+    // a visitor opened this page, for the plugins that keep track of that
+    static function PageShown()
+    {
+        if (!Session::IsEnabled() || headers_sent()) {
+            return;
+        }
+        // sitemaps, fragments and other things that aren't pages
+        if (self::$layoutName == "" || ($_SERVER["HTTP_SEC_FETCH_DEST"] ?? "") == "iframe") {
+            return;
+        }
+        if (http_response_code() >= 400 || self::IsShared()) {
+            return;
+        }
+
+        if (Registration::PageShown()) {
+            return;
+        }
+        OauthLogin::RememberPage();
+    }
+
+    // a cookie would end up in a cache, or stop the page from being cached
+    private static function IsShared()
+    {
+        if (Session::IsBlocked()) {
+            return true;
+        }
+        foreach (headers_list() as $header) {
+            if (stripos($header, "Cache-Control: public") === 0) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static function Page($file, $block)
