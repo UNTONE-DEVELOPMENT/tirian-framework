@@ -35,11 +35,12 @@ export function PushToast({ theme = "default", content = "Unknown", time = null,
     var toastInner = D2.Div("toasts__toast-inner");
     var text = Object.assign(document.createElement("p"), { "innerText": content });
 
-    if (time > 0) {
-        var loader = document.createElement("div");
-        loader.className = "toasts__loader";
-        toast.appendChild(loader);
+    // stays full on ones that don't go away by themselves
+    var loader = document.createElement("div");
+    loader.className = "toasts__loader";
+    toast.appendChild(loader);
 
+    if (time > 0) {
         let startTime = performance.now();
         let duration = time * 1000;
 

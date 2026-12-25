@@ -157,6 +157,8 @@ function LockHeight(container, tabs) {
 function LoadContainer(container) {
     const name = container.getAttribute("otab-container");
     const useHistory = !container.hasAttribute("otab-no-history");
+    // for small ones inside a page
+    const canScroll = !container.hasAttribute("otab-no-scroll");
 
     const tabs = Array.from(container.querySelectorAll("[otab-name]"))
         .filter(tab => Owner(tab) === container);
@@ -264,7 +266,7 @@ function LoadContainer(container) {
         pushHistory = true;
         container.currentTab = tabName;
 
-        if (scroll) {
+        if (scroll && canScroll) {
             ScrollParent(container).scrollTop = 0;
         }
 

@@ -4,6 +4,7 @@ import http from "node:http";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { chunkGroups } from "./chunks.js";
 import { cssFunctions, cssFunctionsPlugin } from "./css-functions.js";
 import { BuildIconFont, IconFontCss, SvgToGlyph } from "./icon-font.js";
 import { pageRouterPlugin } from "./page-router.js";
@@ -408,6 +409,9 @@ export async function tirian(overrides = {}, modify = null) {
         assetFileNames = DevAssetFileNames;
     }
 
+    const chunks = chunkGroups(input.index, Object.values(pluginEntries()));
+    plugins.push(chunks.plugin);
+
     const defaults = {
         root,
         // dev and prod are the same build, php serves public/dist either way
@@ -435,6 +439,7 @@ export async function tirian(overrides = {}, modify = null) {
                     entryFileNames: "assets/[name]-[hash].js",
                     chunkFileNames: "assets/[name]-[hash].js",
                     assetFileNames,
+                    codeSplitting: chunks.codeSplitting,
                 },
             },
         },

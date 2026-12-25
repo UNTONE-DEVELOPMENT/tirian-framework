@@ -10,6 +10,9 @@ const DEFAULT_CACHE_TTL = 5; // seconds
 const MAX_HOOK_RETRIES = 2;
 const LEAVING_MS = 5000;
 
+// next to files, everything else goes in this field as json. Routing.php has the same name
+const JSON_FIELD = "__json";
+
 // ─── in-flight deduplication ──────────────────────────────────────────────────
 
 const inFlight = new Map();
@@ -135,18 +138,54 @@ function hideLoader() {
     getLoaderEl()?.classList.add("loader-hidden");
 }
 
+function toJson(data) {
+    return JSON.stringify(data, getCircularReplacer());
+}
+
+// a form only has text in it, so just the files are fields of their own. the rest is one json field,
+// php reads that back and gets the same $_POST as without a file
 function toFormData(data) {
     const form = new FormData();
-    for (const [key, value] of Object.entries(data)) {
-        if (value instanceof File || value instanceof Blob) {
-            form.append(key, value);
-        } else if (Array.isArray(value)) {
-            value.forEach((item, i) => form.append(`${key}[${i}]`, item));
-        } else {
-            form.append(key, value);
-        }
+    const rest = takeFiles(data, "", form, []);
+    if (rest !== undefined) {
+        form.append(JSON_FIELD, toJson(rest));
     }
     return form;
+}
+
+// puts every file in the form, named like php wants it (photos[0][image]), and gives back what's left
+function takeFiles(value, name, form, parents) {
+    if (value instanceof Blob) {
+        form.append(name, value);
+        return undefined;
+    }
+    if (value === null || typeof value !== "object" || typeof value.toJSON === "function") {
+        return value;
+    }
+    if (parents.includes(value)) {
+        return undefined;
+    }
+
+    const rest = Array.isArray(value) ? [] : {};
+    let left = false;
+    let empty = true;
+    for (const [key, item] of Object.entries(value)) {
+        let itemName = key;
+        if (name !== "") {
+            itemName = `${name}[${key}]`;
+        }
+        rest[key] = takeFiles(item, itemName, form, [...parents, value]);
+        empty = false;
+        if (rest[key] !== undefined) {
+            left = true;
+        }
+    }
+
+    // it only had files in it
+    if (left === false && empty === false) {
+        return undefined;
+    }
+    return rest;
 }
 
 function isSameOrigin(url) {
@@ -376,14 +415,24 @@ function sleep(ms) {
 
 // ─── core request ─────────────────────────────────────────────────────────────
 
+function readJsonField(form) {
+    return JSON.parse(form.get(JSON_FIELD) ?? "{}");
+}
+
 function addExtraData(body, extra) {
     if (extra == null) {
         return body;
     }
     if (body instanceof FormData) {
-        for (const [key, value] of Object.entries(extra)) {
-            body.set(key, value);
+        const added = toFormData(extra);
+        const json = { ...readJsonField(body), ...readJsonField(added) };
+        for (const key of Object.keys(extra)) {
+            body.delete(key);
         }
+        for (const [key, value] of added) {
+            body.append(key, value);
+        }
+        body.set(JSON_FIELD, toJson(json));
         return body;
     }
     return { ...(body ?? {}), ...extra };
@@ -402,7 +451,7 @@ async function sendOnce(req, retries, signal, onProgress) {
         if (isFormData) {
             requestBody = req.body;
         } else {
-            requestBody = JSON.stringify(req.body, getCircularReplacer());
+            requestBody = toJson(req.body);
         }
     }
 
@@ -562,13 +611,21 @@ function xhrFetch(method, url, body, headers, signal, onProgress) {
     });
 }
 
+// leaves out things that are inside themselves. the same object in two places is fine
 function getCircularReplacer() {
-    const seen = new WeakSet();
-    return (key, value) => {
-        if (typeof value === "object" && value !== null) {
-            if (seen.has(value)) return;
-            seen.add(value);
+    const parents = [];
+    return function (key, value) {
+        if (typeof value !== "object" || value === null) {
+            return value;
         }
+        // "this" is what the value is in
+        while (parents.length > 0 && parents.at(-1) !== this) {
+            parents.pop();
+        }
+        if (parents.includes(value)) {
+            return undefined;
+        }
+        parents.push(value);
         return value;
     };
 }
@@ -598,7 +655,7 @@ export async function DoRequestWithLoader(method, url, data, loadingText, option
 }
 
 /**
- * multipart/form-data upload, with optional progress callback
+ * like DoRequest, but there can be files anywhere in data. with optional progress callback
  */
 export async function DoRequestWithFile(method, url, data = {}, options = {}) {
     return doRequest(method, url, toFormData(data), options);

@@ -2,6 +2,32 @@
 advanced-text-field-v2 {
     display: block;
     width: 100%;
+
+    .advanced-text-field-resize {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 16px;
+        cursor: ns-resize;
+        touch-action: none;
+        user-select: none;
+        outline: none;
+
+        &::before {
+            content: "";
+            width: 48px;
+            height: 4px;
+            border-radius: 4px;
+            background: var(--editor-resize-col, currentColor);
+            opacity: 0.3;
+            transition: opacity 0.1s, width 0.1s;
+        }
+
+        &:hover::before, &:focus-visible::before, &.dragging::before {
+            width: 72px;
+            opacity: 0.8;
+        }
+    }
 }
 
 .toastui-editor-popup-body > div .toastui-editor-tabs {

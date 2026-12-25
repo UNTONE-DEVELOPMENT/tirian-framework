@@ -24,6 +24,9 @@ use Tirian\Utils\Utils;
 
 class Routing
 {
+    // where DoRequestWithFile puts everything but the files, requests.js has the same name
+    const JSON_FIELD = "__json";
+
     static $arguments = [];
     // pattern of the route that matched, like /example/{id}
     static $path = "";
@@ -330,15 +333,23 @@ class Routing
         http_response_code(405);
     }
 
-    // json bodies end up in $_POST and $_REQUEST like a form would, multipart is left alone
+    // json ends up in $_POST and $_REQUEST like a form would, the whole body or the field DoRequestWithFile puts next to files
     static function MergeJsonBody()
     {
-        $type = $_SERVER['CONTENT_TYPE'] ?? "";
-        if (!str_contains(strtolower($type), "application/json")) {
+        $type = strtolower($_SERVER['CONTENT_TYPE'] ?? "");
+        if (str_contains($type, "application/json")) {
+            $json = file_get_contents("php://input");
+        } else if (str_contains($type, "multipart/form-data")) {
+            $json = $_POST[self::JSON_FIELD] ?? "";
+            unset($_POST[self::JSON_FIELD], $_REQUEST[self::JSON_FIELD]);
+        } else {
+            return;
+        }
+        if (!is_string($json)) {
             return;
         }
 
-        $data = json_decode(file_get_contents("php://input"), true);
+        $data = json_decode($json, true);
         if (!is_array($data)) {
             return;
         }

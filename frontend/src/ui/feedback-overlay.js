@@ -343,9 +343,7 @@ async function Send(endpoint, data, file, sendingText) {
         if (file === null) {
             response = await DoRequest("POST", endpoint, data);
         } else {
-            // a form turns null into "null"
-            const fields = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== null));
-            response = await DoRequestWithFile("POST", endpoint, { ...fields, screenshot: file });
+            response = await DoRequestWithFile("POST", endpoint, { ...data, screenshot: file });
         }
         return response?.success === true;
     } catch (error) {

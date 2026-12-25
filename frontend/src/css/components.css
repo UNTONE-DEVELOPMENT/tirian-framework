@@ -86,6 +86,47 @@
         box-shadow: var(--t-shadow);
     }
 
+    .markdown-alert {
+        --alert-col: var(--t-accent);
+        margin: 0;
+        padding: 14px 18px;
+        background: color-mix(in srgb, var(--alert-col) 14%, transparent);
+        border-radius: var(--t-radius);
+        box-shadow: inset 4px 0 0 var(--alert-col);
+
+        > * + * {
+            margin-top: 8px;
+        }
+    }
+
+    .markdown-alert-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 700;
+        color: var(--alert-col);
+
+        &::before {
+            font-size: 20px;
+        }
+    }
+
+    .markdown-alert-tip {
+        --alert-col: #5cc47a;
+    }
+
+    .markdown-alert-important {
+        --alert-col: #b18cf0;
+    }
+
+    .markdown-alert-warning {
+        --alert-col: #e0b24c;
+    }
+
+    .markdown-alert-caution {
+        --alert-col: #e0605c;
+    }
+
     .t-spinner {
         width: 40px;
         height: 40px;
