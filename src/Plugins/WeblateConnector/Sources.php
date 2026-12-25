@@ -74,7 +74,13 @@ class Sources
             throw new \Exception("'$folder' can't be a folder next to the po files");
         }
 
-        $pot = self::BuildPot($strings());
+        $list = $strings();
+        // an empty database would wipe every translation on weblate
+        if (count($list) == 0) {
+            return "nothing to upload for $folder, skipping";
+        }
+
+        $pot = self::BuildPot($list);
         $hash = hash("sha256", $pot);
 
         $dir = Utils::GetStoragePath() . "/weblate";
