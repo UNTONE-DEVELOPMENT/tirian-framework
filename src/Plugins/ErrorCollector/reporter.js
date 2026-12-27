@@ -11,6 +11,14 @@
         if (/-extension:\/\//.test(stack + source)) {
             return;
         }
+        // scripts an extension or app put in the page, ours always have a url in the stack
+        if (/<anonymous>:\d+:\d+/.test(stack) && !stack.includes(location.origin)) {
+            return;
+        }
+        // the request helper already told the visitor, and php reports its own errors
+        if (type === "RequestError" || type === "AbortError") {
+            return;
+        }
 
         const key = message + source;
         if (sent.length >= LIMIT || sent.includes(key)) {
@@ -46,10 +54,6 @@
     window.addEventListener("unhandledrejection", function (event) {
         const reason = event.reason;
         if (reason instanceof Error || reason instanceof DOMException) {
-            // the request helper already told the visitor, and php reports its own errors
-            if (reason.name === "RequestError" || reason.name === "AbortError") {
-                return;
-            }
             Send(reason.name, reason.message, String(reason.stack ?? ""), "");
             return;
         }

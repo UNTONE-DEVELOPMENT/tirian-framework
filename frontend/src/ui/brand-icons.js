@@ -20,9 +20,15 @@ function Fetch(name) {
         const url = import.meta.env.BASE_URL + import.meta.env.TIRIAN_BRAND_ICONS + "/" + name + ".svg";
         loading[name] = fetch(url).then((response) => {
             if (!response.ok) {
+                console.warn("No brand icon called " + name);
                 return null;
             }
             return response.text();
+        }).catch((e) => {
+            // no connection, or the page is being left. the next one tries again
+            delete loading[name];
+            console.warn("Couldn't load the brand icon " + name, e);
+            return null;
         });
     }
     return loading[name];
@@ -43,7 +49,6 @@ function Apply() {
 
         Fetch(name).then((svg) => {
             if (svg === null) {
-                console.warn("No brand icon called " + name);
                 return;
             }
             const template = document.createElement("template");

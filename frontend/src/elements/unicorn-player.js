@@ -34,7 +34,13 @@ export class Unicorn {
 
     static async AddScene(options) {
         const studio = await Unicorn.Load();
-        return studio.addScene(options);
+        const scene = await studio.addScene(options);
+        // without webgl it only puts the scene's text on the page and says it worked
+        if (scene.fallbackOnly === true) {
+            scene.destroy();
+            throw new Error("unicorn studio needs webgl2, this browser doesn't have it");
+        }
+        return scene;
     }
 }
 

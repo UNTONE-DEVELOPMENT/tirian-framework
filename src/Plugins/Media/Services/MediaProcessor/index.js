@@ -50,23 +50,14 @@ export default class MediaProcessor extends Service {
 
     // the same lock php takes in Media::Upload and Media::Delete, so a file isn't deleted halfway through
     async Process(hash) {
-        const connection = await this.Db().reserve();
-        try {
-            const [lock] = await connection`SELECT GET_LOCK(${"media_" + hash.substring(0, 50)}, 0) AS Got`;
-            if (lock.Got != 1) {
-                return;
-            }
+        await this.WithLock("media_" + hash.substring(0, 50), 0, async (connection) => {
             try {
                 await this.ProcessLocked(connection, hash);
             } catch (e) {
                 this.Error("Could not process " + hash + ": " + (e.stack ?? e));
                 await connection`UPDATE Tirian_Media_Sizes SET Ready = -1 WHERE Hash = ${hash} AND Ready = 1`;
-            } finally {
-                await connection`SELECT RELEASE_LOCK(${"media_" + hash.substring(0, 50)})`;
             }
-        } finally {
-            connection.release();
-        }
+        });
     }
 
     async ProcessLocked(db, hash) {

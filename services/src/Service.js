@@ -77,6 +77,31 @@ export class Service {
         return this.#s3.get(bucket);
     }
 
+    // a mysql named lock. it belongs to one connection, callback gets that one
+    // false if someone else has it for longer than seconds
+    async WithLock(name, seconds, callback) {
+        const connection = await this.Db().reserve();
+        try {
+            const [lock] = await connection`SELECT GET_LOCK(${name}, ${seconds}) AS Got`;
+            if (lock.Got != 1) {
+                return false;
+            }
+            try {
+                await callback(connection);
+            } finally {
+                await connection`SELECT RELEASE_LOCK(${name})`;
+            }
+            return true;
+        } finally {
+            connection.release();
+        }
+    }
+
+    // the site's url without a slash at the end
+    SiteUrl() {
+        return this.config.URL.replace(/\/+$/, "");
+    }
+
     StoragePath(path = "") {
         let full = this.root + "/storage";
         if (path !== "") {

@@ -434,16 +434,33 @@ export class D2 {
         return el;
     }
 
-    // spinner element, sites can override to put their own svg in
+    // the class on the div Loader wraps the spinner in
+    static LoaderClass = "loader";
+
+    // a site's own spinner goes in <template id="spinner"> in its layout, otherwise it's tirian's
+    static Spinner(small = true) {
+        let spinner;
+        const template = document.querySelector("template#spinner");
+        if (template !== null) {
+            spinner = template.content.firstElementChild.cloneNode(true);
+            if (small === true) {
+                spinner.classList.add("spinner-small");
+            }
+        } else {
+            spinner = document.createElement("div");
+            spinner.className = "t-spinner";
+            if (small === true) {
+                spinner.classList.add("t-spinner-small");
+            }
+        }
+        if (D2._currentParent) D2._currentParent.appendChild(spinner);
+        return spinner;
+    }
+
     static Loader(small = true) {
         const el = document.createElement("div");
-        el.classList.add("loader");
-        const spinner = document.createElement("div");
-        spinner.className = "t-spinner";
-        if (small === true) {
-            spinner.classList.add("t-spinner-small");
-        }
-        el.appendChild(spinner);
+        el.className = D2.LoaderClass;
+        el.appendChild(D2.Spinner(small));
         if (D2._currentParent) D2._currentParent.appendChild(el);
         return el;
     }

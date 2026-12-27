@@ -240,7 +240,7 @@ export default class ErrorCollector extends Service {
             fields: fields,
         };
         if (this.plugins.includes("admin") && this.config.URL !== "") {
-            embed.url = this.config.URL.replace(/\/+$/, "") + "/tirian/admin/errors?id=" + error.ID;
+            embed.url = this.SiteUrl() + "/tirian/admin/errors?id=" + error.ID;
         }
         return embed;
     }

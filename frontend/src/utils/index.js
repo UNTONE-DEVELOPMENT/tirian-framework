@@ -1,5 +1,5 @@
 export { debounce } from "./debounce.js";
-export { removeItemOnce, removeItemAll } from "./array.js";
+export { groupBy, removeItemOnce, removeItemAll } from "./array.js";
 export { IsJsonString } from "./json.js";
 export { PageData } from "./page-data.js";
 export { HasPermission } from "./permissions.js";
