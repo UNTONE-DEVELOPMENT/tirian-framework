@@ -1,9 +1,12 @@
 import { D2 } from "../d2.js";
 import { Overlay } from "../ui/overlay.js";
+import { PushToast } from "../ui/toasts.js";
 import { AdminRequest, KeepFresh, Time } from "./shared.js";
 
 const KINDS = { php: "PHP", js: "JavaScript", task: "Task", service: "Service" };
 const STATUSES = { open: "Open", resolved: "Resolved", ignored: "Ignored" };
+// same as TirianAdminErrors.php
+const EVENTS_PER_PAGE = 50;
 const ACTIONS = { open: "Reopen", resolved: "Resolve", ignored: "Ignore" };
 
 function Place(error) {
@@ -28,8 +31,62 @@ function EventDetails(event) {
     return lines.join("\n").trim();
 }
 
+function HowOften(error) {
+    let times = "Once";
+    if (error.times > 1) {
+        times = error.times + " times";
+    }
+    if (error.botTimes === error.times) {
+        return times + ", only bots";
+    }
+    if (error.botTimes > 0) {
+        return times + ", " + error.botTimes + " by bots";
+    }
+    return times;
+}
+
+// the newest time it happened, and every browser it happened in
+function ErrorText(error) {
+    const lines = [KINDS[error.kind] + ", " + error.type, error.message];
+    if (Place(error) !== "") {
+        lines.push(Place(error));
+    }
+    if (error.events.length === 0) {
+        return lines.join("\n");
+    }
+
+    const newest = error.events[0];
+    lines.push("", "Last seen " + D2.TimeFull(newest.seen * 1000, { time: "seconds" }));
+    lines.push(EventDetails(newest));
+
+    if (error.userAgents.length > 0) {
+        lines.push("", "User agents", ...error.userAgents);
+    }
+    return lines.join("\n");
+}
+
+async function CopyError(error) {
+    try {
+        await navigator.clipboard.writeText(ErrorText(error));
+    } catch (e) {
+        PushToast({ theme: "error", content: "Couldn't copy that, your browser didn't allow it" });
+        return;
+    }
+    PushToast({ theme: "success", content: "Copied the error", time: 3 });
+}
+
 export function ShowErrors(el) {
     let status = "open";
+    let hideBots = true;
+
+    // numbers, a sent false can come out as text
+    function BotOption() {
+        return { hideBots: Number(hideBots) };
+    }
+
+    async function GetError(id) {
+        return await AdminRequest("/api/tirian_admin_errors/get", { id: id, ...BotOption() });
+    }
 
     async function SetStatus(error, next, overlay) {
         await AdminRequest("/api/tirian_admin_errors/set_status", { id: error.id, status: next });
@@ -37,18 +94,33 @@ export function ShowErrors(el) {
         refresh();
     }
 
+    // the list doesn't have the traces in it
+    async function CopyFromList(id) {
+        const response = await GetError(id);
+        if (response.success !== true) {
+            return;
+        }
+        CopyError(response.content);
+    }
+
     async function ShowError(id) {
-        const response = await AdminRequest("/api/tirian_admin_errors/get", { id: id });
+        const response = await GetError(id);
         if (response.success !== true) {
             return;
         }
         const error = response.content;
         const output = D2.Text("pre", "", "admin__output");
+        // the checkbox can change while this is open
+        const option = BotOption();
 
-        const list = D2.Div("admin__runs", () => {
-            for (const event of error.events) {
+        const list = D2.Div("admin__runs");
+        function AddEvents(events) {
+            for (const event of events) {
                 const row = D2.CustomPlus("button", "admin__run", { type: "button" }, () => {
                     Time(event.seen);
+                    if (event.bot) {
+                        D2.Text("span", "Bot", "admin__dim");
+                    }
                 });
                 row.addEventListener("click", () => {
                     for (const other of list.children) {
@@ -57,8 +129,26 @@ export function ShowErrors(el) {
                     row.classList.add("admin__run-active");
                     output.innerText = EventDetails(event);
                 });
+                list.append(row);
             }
-        });
+            if (events.length < EVENTS_PER_PAGE) {
+                return;
+            }
+
+            const more = D2.Button("Show older", "", async () => {
+                more.disabled = true;
+                try {
+                    const before = events.at(-1).id;
+                    const response = await AdminRequest("/api/tirian_admin_errors/events", { id: id, before: before, ...option });
+                    more.remove();
+                    AddEvents(response.content);
+                } finally {
+                    more.disabled = false;
+                }
+            });
+            list.append(more);
+        }
+        AddEvents(error.events);
 
         let overlay = null;
         const panel = D2.Div("admin__panel admin__history", () => {
@@ -69,6 +159,7 @@ export function ShowErrors(el) {
                     D2.Text("span", Place(error), "admin__dim");
                 });
                 D2.Div("admin__row-buttons", () => {
+                    D2.Button("Copy", "", () => CopyError(error));
                     for (const next in ACTIONS) {
                         if (next !== error.status) {
                             D2.Button(ACTIONS[next], "", () => SetStatus(error, next, overlay));
@@ -81,7 +172,7 @@ export function ShowErrors(el) {
             panel.append(D2.Div("admin__history-split", [list, output]));
             list.children[0].click();
         } else {
-            panel.append(D2.Text("p", "The details are only kept for 30 days", "admin__dim"));
+            panel.append(D2.Text("p", "Only bots have had this one, turn off Hide bots to see it", "admin__dim"));
         }
         overlay = new Overlay(panel);
     }
@@ -95,6 +186,10 @@ export function ShowErrors(el) {
             });
             tab.setAttribute("error-status", name);
         }
+        D2.Checkbox("Hide bots", hideBots, "admin__hide-bots", (checked) => {
+            hideBots = checked;
+            refresh();
+        });
     });
     const content = D2.Div("admin__list");
     el.replaceChildren(tabs, content);
@@ -116,26 +211,24 @@ export function ShowErrors(el) {
 
         const rows = [];
         for (const error of errors) {
-            const row = D2.CustomPlus("button", "admin__panel admin__error", { type: "button" }, () => {
-                D2.Div("admin__row-name", () => {
-                    D2.Text("span", KINDS[error.kind] + ", " + error.type, "admin__dim");
-                    D2.Text("strong", error.message, "admin__error-message");
-                    D2.Text("span", Place(error), "admin__dim");
+            rows.push(D2.Div("admin__panel admin__error", () => {
+                const open = D2.CustomPlus("button", "admin__error-open", { type: "button" }, () => {
+                    D2.Div("admin__row-name", () => {
+                        D2.Text("span", KINDS[error.kind] + ", " + error.type, "admin__dim");
+                        D2.Text("strong", error.message, "admin__error-message");
+                        D2.Text("span", Place(error), "admin__dim");
+                    });
+                    D2.Div("admin__row-time", () => {
+                        Time(error.lastSeen);
+                        D2.Text("span", HowOften(error), "admin__dim");
+                    });
                 });
-                D2.Div("admin__row-time", () => {
-                    Time(error.lastSeen);
-                    let times = "Once";
-                    if (error.times > 1) {
-                        times = error.times + " times";
-                    }
-                    D2.Text("span", times, "admin__dim");
-                });
-            });
-            row.addEventListener("click", () => ShowError(error.id));
-            rows.push(row);
+                open.addEventListener("click", () => ShowError(error.id));
+                D2.Button("Copy", "", () => CopyFromList(error.id));
+            }));
         }
         content.replaceChildren(...rows);
-    }, () => ({ status: status }));
+    }, () => ({ status: status, ...BotOption() }));
 
     // discord links straight to one
     const id = new URLSearchParams(location.search).get("id");

@@ -32,7 +32,7 @@ class ErrorCollector extends Plugin
         $this->AddRoot(Migrations::class, __DIR__ . "/migrations");
         $this->AddRoot(Services::class, __DIR__ . "/Services");
         $this->AddRoot(DataControllers::class, __DIR__ . "/DataControllers", "Tirian\\Plugins\\ErrorCollector\\DataControllers");
-        Migrations::OwnTables(["Tirian_Errors", "Tirian_Error_Events"]);
+        Migrations::OwnTables(["Tirian_Errors", "Tirian_Error_Events", "Tirian_Error_Traces"]);
         Vite::KeepSourceMaps();
 
         if (Admin::IsEnabled()) {

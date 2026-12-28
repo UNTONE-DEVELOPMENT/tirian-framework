@@ -39,8 +39,15 @@ export function deleteFromDB(db, key) {
     });
 }
 
-export async function cleanExpiredCache(cacheTime = 5) {
-    const db = await openDB();
+// deletes everything that's past the time it was stored for
+export async function cleanExpiredCache() {
+    let db;
+    try {
+        db = await openDB();
+    } catch {
+        // storage is blocked, there's nothing in it then
+        return;
+    }
     const tx = db.transaction('cache', 'readwrite');
     const store = tx.objectStore('cache');
     const now = Date.now();
@@ -49,9 +56,10 @@ export async function cleanExpiredCache(cacheTime = 5) {
     req.onsuccess = () => {
         const cursor = req.result;
         if (cursor) {
-            const { timestamp } = cursor.value;
-            if (now - timestamp >= cacheTime * 1000) {
-                cursor.delete();
+            // ones from before this was saved don't have it, they can go too
+            const expires = cursor.value.expires ?? 0;
+            if (now >= expires) {
+                cursor.delete(); // delete expired entry
             }
             cursor.continue();
         }

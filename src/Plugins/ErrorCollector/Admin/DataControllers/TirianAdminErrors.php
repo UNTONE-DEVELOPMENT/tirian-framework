@@ -12,6 +12,7 @@ class TirianAdminErrors extends DataController
 {
     const ROUTE = ["tirianAdmin"];
     const STATUSES = ["open", "resolved", "ignored"];
+    const EVENTS_PER_PAGE = 50;
 
     #[API(method: 'POST', path: 'list', route: self::ROUTE)]
     function List()
@@ -21,10 +22,27 @@ class TirianAdminErrors extends DataController
             return Response::UserError("That status doesn't exist");
         }
 
-        $rows = Connection::execSelect("SELECT * FROM Tirian_Errors WHERE Status = ? ORDER BY Last_Seen DESC LIMIT 100", "s", [$status]);
+        // hiding bots goes by when a person last had it, so ones only bots had have no Shown_Seen
+        $bots = $this->BotFilter();
+        $rows = Connection::execSelect("SELECT Tirian_Errors.*,
+                (SELECT MAX(Seen) FROM Tirian_Error_Events WHERE Error_ID = Tirian_Errors.ID $bots) AS Shown_Seen
+            FROM Tirian_Errors WHERE Status = ? HAVING Shown_Seen IS NOT NULL ORDER BY Shown_Seen DESC LIMIT 100", "s", [$status]);
+        if (count($rows) == 0) {
+            return [];
+        }
+
+        $ids = implode(",", array_map("intval", array_column($rows, "ID")));
+        $counts = Connection::execSelect("SELECT Error_ID, COUNT(*) AS Times, SUM(Is_Bot) AS Bot_Times
+            FROM Tirian_Error_Events WHERE Error_ID IN ($ids) $bots GROUP BY Error_ID", "", []);
+        $counts = array_column($counts, null, "Error_ID");
+
         $errors = [];
         foreach ($rows as $row) {
-            $errors[] = $this->Format($row);
+            $error = $this->Format($row);
+            $error["lastSeen"] = (int)$row["Shown_Seen"];
+            $error["times"] = (int)($counts[$row["ID"]]["Times"] ?? 0);
+            $error["botTimes"] = (int)($counts[$row["ID"]]["Bot_Times"] ?? 0);
+            $errors[] = $error;
         }
         return $errors;
     }
@@ -39,19 +57,21 @@ class TirianAdminErrors extends DataController
         }
 
         $error = $this->Format($rows[0]);
-        $error["events"] = [];
-        $events = Connection::execSelect("SELECT * FROM Tirian_Error_Events WHERE Error_ID = ? ORDER BY ID DESC LIMIT 50", "i", [$id]);
-        foreach ($events as $event) {
-            $error["events"][] = [
-                "seen" => (int)$event["Seen"],
-                "url" => $event["URL"],
-                "method" => $event["Method"],
-                "user" => $event["User_ID"],
-                "userAgent" => $event["User_Agent"],
-                "trace" => $event["Trace"],
-            ];
-        }
+        $error["events"] = $this->GetEvents($id);
+
+        // anyone can send errors with made up ones, so there's a limit
+        $bots = $this->BotFilter();
+        $userAgents = Connection::execSelect("SELECT User_Agent FROM Tirian_Error_Events WHERE Error_ID = ? AND User_Agent != '' $bots
+            GROUP BY User_Agent ORDER BY MAX(ID) DESC LIMIT 200", "i", [$id]);
+        $error["userAgents"] = array_column($userAgents, "User_Agent");
         return $error;
+    }
+
+    // the ones older than 'before'
+    #[API(method: 'POST', path: 'events', route: self::ROUTE)]
+    function Events()
+    {
+        return $this->GetEvents((int)($_POST["id"] ?? 0), (int)($_POST["before"] ?? 0));
     }
 
     // the service notices and updates the discord message
@@ -66,6 +86,38 @@ class TirianAdminErrors extends DataController
         return new Response(true);
     }
 
+    private function BotFilter()
+    {
+        if (empty($_POST["hideBots"])) {
+            return "";
+        }
+        return "AND Is_Bot = 0";
+    }
+
+    private function GetEvents($id, $before = PHP_INT_MAX)
+    {
+        $bots = $this->BotFilter();
+        $rows = Connection::execSelect("SELECT Tirian_Error_Events.*, Tirian_Error_Traces.Trace FROM Tirian_Error_Events
+            LEFT JOIN Tirian_Error_Traces ON Tirian_Error_Traces.ID = Tirian_Error_Events.Trace_ID
+            WHERE Error_ID = ? AND Tirian_Error_Events.ID < ? $bots
+            ORDER BY Tirian_Error_Events.ID DESC LIMIT " . self::EVENTS_PER_PAGE, "ii", [$id, $before]);
+
+        $events = [];
+        foreach ($rows as $row) {
+            $events[] = [
+                "id" => (int)$row["ID"],
+                "seen" => (int)$row["Seen"],
+                "url" => $row["URL"],
+                "method" => $row["Method"],
+                "user" => $row["User_ID"],
+                "userAgent" => $row["User_Agent"],
+                "bot" => (bool)$row["Is_Bot"],
+                "trace" => $row["Trace"] ?? "",
+            ];
+        }
+        return $events;
+    }
+
     private function Format($row)
     {
         return [
@@ -75,9 +127,7 @@ class TirianAdminErrors extends DataController
             "message" => $row["Message"],
             "file" => $row["File"],
             "line" => (int)$row["Line"],
-            "times" => (int)$row["Times"],
             "firstSeen" => (int)$row["First_Seen"],
-            "lastSeen" => (int)$row["Last_Seen"],
             "status" => $row["Status"],
         ];
     }

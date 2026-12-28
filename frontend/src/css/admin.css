@@ -303,17 +303,51 @@
     margin-bottom: 12px;
 }
 
+.admin__hide-bots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+
+    input {
+        width: 18px;
+        height: 18px;
+        accent-color: var(--admin-brand);
+    }
+
+    input,
+    label {
+        cursor: pointer;
+    }
+}
+
 .admin__error {
+    display: flex;
+    align-items: center;
+    padding: 0 20px 0 0;
+
+    &:hover {
+        background: #222225;
+    }
+}
+
+.admin__error-open {
     display: grid;
+    flex: 1;
     grid-template-columns: 1fr 150px;
     align-items: center;
     justify-content: stretch;
     gap: 16px;
+    min-width: 0;
+    padding: 16px 20px;
+    background: none;
     border: none;
+    border-radius: 12px;
     text-align: left;
 
-    &:hover {
-        background: #222225;
+    &:hover,
+    &:active {
+        background: none;
     }
 }
 

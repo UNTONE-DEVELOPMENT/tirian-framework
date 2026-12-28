@@ -689,18 +689,23 @@ export async function DoRequestCache(method, url, data = null, ttl = DEFAULT_CAC
     const key = cacheKey(method, url, data, options);
     const now = Date.now();
 
-    const db = await openDB();
-    const cached = await getFromDB(db, key);
+    // safari's storage breaks sometimes, then it's a normal request
+    let db = null;
+    let cached = null;
+    try {
+        db = await openDB();
+        cached = await getFromDB(db, key);
+    } catch (e) {
+        console.warn("Couldn't read the request cache", e);
+    }
 
-    if (cached) {
-        if (now - cached.timestamp < ttl * 1000) {
-            // indexeddb only keeps the data, not the classes
-            if (cached.response?.content) {
-                cached.response.content = ReadObjects(cached.response.content);
-            }
-            return cached.response;
+    // old ones are replaced further down
+    if (cached && now - cached.timestamp < ttl * 1000) {
+        // indexeddb only keeps the data, not the classes
+        if (cached.response?.content) {
+            cached.response.content = ReadObjects(cached.response.content);
         }
-        await deleteFromDB(db, key);
+        return cached.response;
     }
 
     // a quiet request can't be shared with one that should toast
@@ -711,8 +716,12 @@ export async function DoRequestCache(method, url, data = null, ttl = DEFAULT_CAC
     if (inFlight.has(flight)) return inFlight.get(flight);
 
     const promise = doRequest(method, url, data, options).then(async (response) => {
-        if (response?.success === true) {
-            await putInDB(db, key, { timestamp: now, response });
+        if (response?.success === true && db !== null) {
+            try {
+                await putInDB(db, key, { timestamp: now, expires: now + ttl * 1000, response });
+            } catch (e) {
+                console.warn("Couldn't save to the request cache", e);
+            }
         }
         inFlight.delete(flight);
         return response;
@@ -730,5 +739,7 @@ export async function DoRequestCache(method, url, data = null, ttl = DEFAULT_CAC
  */
 export function BustCache(method, url, data = null, options = {}) {
     // fire and forget is fine here
-    openDB().then(db => deleteFromDB(db, cacheKey(method, url, data, options)));
+    openDB().then(db => deleteFromDB(db, cacheKey(method, url, data, options))).catch((e) => {
+        console.warn("Couldn't clear the request cache", e);
+    });
 }

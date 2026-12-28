@@ -22,6 +22,7 @@ import { InitLightbox } from "./ui/lightbox.js";
 import { InitLazyLoad } from "./ui/lazyload.js";
 import { InitAutosize } from "./ui/autosize.js";
 import { StartPageView } from "./page/view.js";
+import { cleanExpiredCache } from "./utils/indexeddb.js";
 import { Timings } from "./utils/timings.js";
 
 const assetWait = new Timings("WaitingForAssets");
@@ -44,4 +45,5 @@ export function StartBase() {
     // last, so tabs and the rest are there when it starts
     StartPageView();
     timing.End();
+    cleanExpiredCache(); // this is async but who gives a shit!
 }

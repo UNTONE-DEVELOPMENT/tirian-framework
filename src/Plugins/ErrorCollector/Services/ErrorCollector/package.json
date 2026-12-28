@@ -4,6 +4,7 @@
     "type": "module",
     "dependencies": {
         "tirian-services": "workspace:*",
-        "@jridgewell/trace-mapping": "^0.3.29"
+        "@jridgewell/trace-mapping": "^0.3.29",
+        "isbot": "^5.2.10"
     }
 }

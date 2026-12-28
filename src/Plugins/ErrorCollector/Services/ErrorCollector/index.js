@@ -1,14 +1,14 @@
 import { readFile, rename, stat, unlink } from "node:fs/promises";
+import { isBot } from "isbot";
 import { Discord, Service } from "tirian-services";
 import { SourceMaps } from "./SourceMaps.js";
 
 const HOUR = 60 * 60;
 const DAY = 24 * HOUR;
 
-// a loop can throw thousands of times a second, only this many of them get a row each time
-const EVENTS_PER_READ = 5;
-const KEEP_EVENTS = 50;
-const KEEP_EVENTS_DAYS = 30;
+// every one gets a row, this is only so something stuck in a loop can't fill the database
+const EVENTS_PER_DAY = 100000;
+const KEEP_EVENTS_DAYS = 365;
 // seconds between count updates on one message
 const EDIT_EVERY = 15;
 
@@ -33,6 +33,9 @@ export default class ErrorCollector extends Service {
     #maps = null;
     #discord = null;
     #prunedAt = 0;
+    // hash => rows saved since #countedFrom
+    #saved = new Map();
+    #countedFrom = 0;
 
     async Start() {
         this.#maps = new SourceMaps(this.root);
@@ -83,14 +86,16 @@ export default class ErrorCollector extends Service {
             }
             const error = await this.Read(record);
             if (groups.has(error.hash) === false) {
-                groups.set(error.hash, { error: error, times: 0, events: [] });
+                groups.set(error.hash, { error: error, events: [] });
             }
             const group = groups.get(error.hash);
-            group.times++;
             group.lastSeen = error.seen;
-            if (group.events.length < EVENTS_PER_READ) {
-                group.events.push(error);
-            }
+            group.events.push(error);
+        }
+
+        if (Now() - this.#countedFrom > DAY) {
+            this.#countedFrom = Now();
+            this.#saved.clear();
         }
 
         // all or nothing, if it fails the same file is read again
@@ -99,6 +104,9 @@ export default class ErrorCollector extends Service {
                 await this.Save(db, group);
             }
         });
+        for (const [hash, group] of groups) {
+            this.#saved.set(hash, (this.#saved.get(hash) ?? 0) + group.events.length);
+        }
         await unlink(reading);
     }
 
@@ -114,6 +122,7 @@ export default class ErrorCollector extends Service {
             method: Text(record.method, 16),
             userAgent: Text(record.userAgent, 500),
             user: null,
+            bot: isBot(Text(record.userAgent, 500)),
             seen: Number(record.time ?? Now()),
         };
         if (record.user !== undefined && record.user !== null) {
@@ -147,42 +156,67 @@ export default class ErrorCollector extends Service {
 
     async Save(db, group) {
         const error = group.error;
-        const [existing] = await db`SELECT ID, Status, Last_Seen FROM Tirian_Errors WHERE Hash = ${error.hash} FOR UPDATE`;
+        const people = group.events.filter((event) => event.bot === false);
+        const [existing] = await db`SELECT ID, Status FROM Tirian_Errors WHERE Hash = ${error.hash} FOR UPDATE`;
 
         let id = null;
         if (existing === undefined) {
-            await db`INSERT INTO Tirian_Errors (Hash, Kind, Type, Message, File, Line, Times, First_Seen, Last_Seen)
+            await db`INSERT INTO Tirian_Errors (Hash, Kind, Type, Message, File, Line, First_Seen, Last_Seen)
                 VALUES (${error.hash}, ${error.kind}, ${error.type}, ${error.message}, ${error.file}, ${error.line},
-                    ${group.times}, ${error.seen}, ${group.lastSeen})`;
+                    ${error.seen}, ${group.lastSeen})`;
             const [created] = await db`SELECT ID FROM Tirian_Errors WHERE Hash = ${error.hash}`;
             id = created.ID;
         } else {
             id = existing.ID;
-            await db`UPDATE Tirian_Errors SET Times = Times + ${group.times}, Last_Seen = ${group.lastSeen},
+            await db`UPDATE Tirian_Errors SET Last_Seen = ${group.lastSeen},
                 Message = ${error.message}, Line = ${error.line} WHERE ID = ${id}`;
 
-            // a new message instead of an edit nobody would notice
-            const quiet = existing.Status === "open" && group.lastSeen - existing.Last_Seen > DAY;
-            if (existing.Status === "resolved" || quiet) {
-                await db`UPDATE Tirian_Errors SET Status = 'open', Returned = 1, Message_ID = NULL WHERE ID = ${id}`;
+            // a new message instead of an edit nobody would notice, bots don't bring anything back
+            if (people.length > 0) {
+                const [last] = await db`SELECT MAX(Seen) AS Seen FROM Tirian_Error_Events WHERE Error_ID = ${id} AND Is_Bot = 0`;
+                const quiet = existing.Status === "open" && last.Seen !== null && people.at(-1).seen - Number(last.Seen) > DAY;
+                if (existing.Status === "resolved" || quiet) {
+                    await db`UPDATE Tirian_Errors SET Status = 'open', Returned = 1, Message_ID = NULL WHERE ID = ${id}`;
+                }
             }
         }
 
-        for (const event of group.events) {
-            await db`INSERT INTO Tirian_Error_Events (Error_ID, Seen, URL, Method, User_ID, User_Agent, Trace)
-                VALUES (${id}, ${event.seen}, ${event.url}, ${event.method}, ${event.user}, ${event.userAgent}, ${event.trace})`;
+        const room = Math.max(EVENTS_PER_DAY - (this.#saved.get(error.hash) ?? 0), 0);
+        const traces = new Map();
+        for (const event of group.events.slice(0, room)) {
+            if (traces.has(event.trace) === false) {
+                traces.set(event.trace, await this.SaveTrace(db, event.trace));
+            }
+            await db`INSERT INTO Tirian_Error_Events (Error_ID, Seen, URL, Method, User_ID, User_Agent, Is_Bot, Trace_ID)
+                VALUES (${id}, ${event.seen}, ${event.url}, ${event.method}, ${event.user}, ${event.userAgent},
+                    ${Number(event.bot)}, ${traces.get(event.trace)})`;
         }
     }
 
+    async SaveTrace(db, trace) {
+        const hash = new Bun.CryptoHasher("sha256").update(trace).digest("hex");
+        const [existing] = await db`SELECT ID FROM Tirian_Error_Traces WHERE Hash = ${hash}`;
+        if (existing !== undefined) {
+            return existing.ID;
+        }
+        await db`INSERT INTO Tirian_Error_Traces (Hash, Trace) VALUES (${hash}, ${trace})`;
+        const [created] = await db`SELECT ID FROM Tirian_Error_Traces WHERE Hash = ${hash}`;
+        return created.ID;
+    }
+
     // one request at a time, new errors go before updates to old ones
+    // ones only bots had stay out of discord
     async Notify() {
         // the hour is so a webhook added later doesn't post everything from before it
         const [fresh] = await this.Db()`SELECT * FROM Tirian_Errors
-            WHERE Status = 'open' AND Message_ID IS NULL AND Last_Seen > ${Now() - HOUR} ORDER BY Last_Seen LIMIT 1`;
+            WHERE Status = 'open' AND Message_ID IS NULL AND Last_Seen > ${Now() - HOUR} AND EXISTS (
+                SELECT 1 FROM Tirian_Error_Events WHERE Error_ID = Tirian_Errors.ID AND Is_Bot = 0 AND Seen > ${Now() - HOUR}
+            ) ORDER BY Last_Seen LIMIT 1`;
         if (fresh !== undefined) {
-            const message = await this.#discord.Send(await this.Embed(fresh));
+            const event = await this.NewestEvent(fresh);
+            const message = await this.#discord.Send(await this.Embed(fresh, event));
             if (message !== null) {
-                await this.Notified(fresh, message);
+                await this.Notified(fresh, event, message);
             }
             return;
         }
@@ -190,27 +224,36 @@ export default class ErrorCollector extends Service {
         const [changed] = await this.Db()`SELECT * FROM Tirian_Errors
             WHERE Message_ID IS NOT NULL AND Message_ID != '' AND (
                 Notified_Status != Status
-                OR (Status = 'open' AND Times > Notified_Times AND Notified_At < ${Now() - EDIT_EVERY})
+                OR (Status = 'open' AND Notified_At < ${Now() - EDIT_EVERY} AND EXISTS (
+                    SELECT 1 FROM Tirian_Error_Events WHERE Error_ID = Tirian_Errors.ID AND Is_Bot = 0 AND ID > Notified_Event
+                ))
             ) ORDER BY Notified_At LIMIT 1`;
         if (changed !== undefined) {
-            const message = await this.#discord.Edit(changed.Message_ID, await this.Embed(changed));
+            const event = await this.NewestEvent(changed);
+            const message = await this.#discord.Edit(changed.Message_ID, await this.Embed(changed, event));
             if (message === "") {
                 // someone deleted it, it gets a new one
                 await this.Db()`UPDATE Tirian_Errors SET Message_ID = NULL WHERE ID = ${changed.ID}`;
             } else if (message !== null) {
-                await this.Notified(changed, message);
+                await this.Notified(changed, event, message);
             }
         }
     }
 
+    // undefined when only bots had it
+    async NewestEvent(error) {
+        const [event] = await this.Db()`SELECT * FROM Tirian_Error_Events WHERE Error_ID = ${error.ID} AND Is_Bot = 0 ORDER BY ID DESC LIMIT 1`;
+        return event;
+    }
+
     // an empty message id means discord won't take it, so it isn't tried again
-    async Notified(error, message) {
-        await this.Db()`UPDATE Tirian_Errors SET Message_ID = ${message}, Notified_Times = ${error.Times},
+    async Notified(error, event, message) {
+        await this.Db()`UPDATE Tirian_Errors SET Message_ID = ${message}, Notified_Event = ${event?.ID ?? error.Notified_Event},
             Notified_Status = ${error.Status}, Notified_At = ${Now()} WHERE ID = ${error.ID}`;
     }
 
-    async Embed(error) {
-        const [event] = await this.Db()`SELECT * FROM Tirian_Error_Events WHERE Error_ID = ${error.ID} ORDER BY ID DESC LIMIT 1`;
+    async Embed(error, event) {
+        const [count] = await this.Db()`SELECT COUNT(*) AS Times FROM Tirian_Error_Events WHERE Error_ID = ${error.ID} AND Is_Bot = 0`;
 
         let title = KINDS[error.Kind] + ": " + error.Type;
         if (error.Status !== "open") {
@@ -229,9 +272,9 @@ export default class ErrorCollector extends Service {
         if (event !== undefined && event.User_ID !== null) {
             fields.push({ name: "User", value: Discord.Code(event.User_ID, 100), inline: true });
         }
-        fields.push({ name: "Times", value: String(error.Times), inline: true });
+        fields.push({ name: "Times", value: String(count.Times), inline: true });
         fields.push({ name: "First seen", value: "<t:" + error.First_Seen + ":R>", inline: true });
-        fields.push({ name: "Last seen", value: "<t:" + error.Last_Seen + ":R>", inline: true });
+        fields.push({ name: "Last seen", value: "<t:" + (event?.Seen ?? error.Last_Seen) + ":R>", inline: true });
 
         const embed = {
             title: title.slice(0, 250),
@@ -248,15 +291,13 @@ export default class ErrorCollector extends Service {
     async Prune() {
         await this.Db()`DELETE FROM Tirian_Error_Events WHERE Seen < ${Now() - KEEP_EVENTS_DAYS * DAY}`;
 
-        const crowded = await this.Db()`SELECT Error_ID FROM Tirian_Error_Events GROUP BY Error_ID HAVING COUNT(*) > ${KEEP_EVENTS}`;
-        for (const row of crowded) {
-            const [oldest] = await this.Db()`SELECT ID FROM Tirian_Error_Events WHERE Error_ID = ${row.Error_ID}
-                ORDER BY ID DESC LIMIT 1 OFFSET ${KEEP_EVENTS - 1}`;
-            await this.Db()`DELETE FROM Tirian_Error_Events WHERE Error_ID = ${row.Error_ID} AND ID < ${oldest.ID}`;
-        }
-
-        // finished with and nothing left to show for it
-        await this.Db()`DELETE FROM Tirian_Errors WHERE Status = 'resolved' AND Last_Seen < ${Now() - 90 * DAY}`;
+        // finished with, or nothing left to show for it
+        await this.Db()`DELETE Tirian_Error_Events FROM Tirian_Error_Events JOIN Tirian_Errors ON Tirian_Errors.ID = Error_ID
+            WHERE Status = 'resolved' AND Last_Seen < ${Now() - 90 * DAY}`;
+        await this.Db()`DELETE FROM Tirian_Errors
+            WHERE NOT EXISTS (SELECT 1 FROM Tirian_Error_Events WHERE Error_ID = Tirian_Errors.ID)`;
+        await this.Db()`DELETE FROM Tirian_Error_Traces
+            WHERE NOT EXISTS (SELECT 1 FROM Tirian_Error_Events WHERE Trace_ID = Tirian_Error_Traces.ID)`;
         await this.#maps.Prune();
     }
 }

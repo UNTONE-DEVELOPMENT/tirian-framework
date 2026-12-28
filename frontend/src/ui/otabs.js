@@ -238,6 +238,7 @@ function LoadContainer(container) {
                         ShowTab(tab, animate && changed);
                     }, delay);
                 } else {
+                    // avoids slight visual flash when changing tabs :)
                     ShowTab(tab, animate && changed);
                 }
             } else if (tab !== fadingOut) {
