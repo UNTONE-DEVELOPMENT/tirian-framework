@@ -138,6 +138,14 @@ function Options(names) {
     return options;
 }
 
+function RangeOptions() {
+    const options = [];
+    for (const value in RANGES) {
+        options.push({ name: RANGES[value].name, value: value });
+    }
+    return options;
+}
+
 // what datetime-local wants
 function InputTime(seconds) {
     const date = new Date(seconds * 1000);
@@ -439,7 +447,7 @@ export function ShowCyclone(el) {
 
     const filterBar = D2.Div("admin__panel cyclone__filters", () => {
         D2.Div("cyclone__controls", () => {
-            controls.range = D2.Dropdown(Options(RANGES), state.range, false, PickRange);
+            controls.range = D2.Dropdown(RangeOptions(), state.range, false, PickRange);
             controls.custom = D2.Div("cyclone__controls", () => {
                 controls.from = D2.Input("", "datetime-local");
                 D2.Text("span", "to", "admin__dim");

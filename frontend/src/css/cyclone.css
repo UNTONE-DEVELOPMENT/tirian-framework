@@ -209,7 +209,7 @@
 
     summary {
         display: grid;
-        grid-template-columns: 170px minmax(0, 1fr) 40px 70px;
+        grid-template-columns: 210px minmax(0, 1fr) 40px 70px;
         gap: 12px;
         padding: 8px 12px;
         border-radius: 8px;
