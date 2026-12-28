@@ -42,6 +42,7 @@
         "@xmldom/xmldom": "^0.9.12",
         "autosize": "^6.0.1",
         "dompurify": "^3.4.2",
+        "echarts": "^6.1.0",
         "marked": "^14.1.2",
         "pathkit-wasm": "^1.0.0",
         "photoswipe": "^5.4.4",

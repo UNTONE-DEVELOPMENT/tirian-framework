@@ -6,6 +6,7 @@ use Tirian\API\API;
 use Tirian\API\DataController;
 use Tirian\API\Response;
 use Tirian\Database\Connection;
+use Tirian\DataControllers\TirianUserAgents;
 
 // /api/tirian_admin_errors/...
 class TirianAdminErrors extends DataController
@@ -61,9 +62,13 @@ class TirianAdminErrors extends DataController
 
         // anyone can send errors with made up ones, so there's a limit
         $bots = $this->BotFilter();
-        $userAgents = Connection::execSelect("SELECT User_Agent FROM Tirian_Error_Events WHERE Error_ID = ? AND User_Agent != '' $bots
+        $userAgents = Connection::execSelect("SELECT User_Agent, COUNT(*) AS Times FROM Tirian_Error_Events WHERE Error_ID = ? AND User_Agent != '' $bots
             GROUP BY User_Agent ORDER BY MAX(ID) DESC LIMIT 200", "i", [$id]);
         $error["userAgents"] = array_column($userAgents, "User_Agent");
+
+        $parsed = TirianUserAgents::GetMany($error["userAgents"])->content;
+        $error["browsers"] = $this->CountBy($userAgents, $parsed, "browser");
+        $error["systems"] = $this->CountBy($userAgents, $parsed, "os");
         return $error;
     }
 
@@ -102,8 +107,11 @@ class TirianAdminErrors extends DataController
             WHERE Error_ID = ? AND Tirian_Error_Events.ID < ? $bots
             ORDER BY Tirian_Error_Events.ID DESC LIMIT " . self::EVENTS_PER_PAGE, "ii", [$id, $before]);
 
+        $parsed = TirianUserAgents::GetMany(array_diff(array_column($rows, "User_Agent"), [""]))->content;
+
         $events = [];
         foreach ($rows as $row) {
+            $agent = $parsed[$row["User_Agent"]] ?? [];
             $events[] = [
                 "id" => (int)$row["ID"],
                 "seen" => (int)$row["Seen"],
@@ -111,11 +119,38 @@ class TirianAdminErrors extends DataController
                 "method" => $row["Method"],
                 "user" => $row["User_ID"],
                 "userAgent" => $row["User_Agent"],
+                "browser" => $agent["browser"] ?? "",
+                "version" => $agent["version"] ?? "",
+                "os" => $agent["os"] ?? "",
+                "device" => $agent["device"] ?? "",
                 "bot" => (bool)$row["Is_Bot"],
                 "trace" => $row["Trace"] ?? "",
             ];
         }
         return $events;
+    }
+
+    // [name, times] for the browser or os, most first
+    private function CountBy($userAgents, $parsed, $key)
+    {
+        $counts = [];
+        foreach ($userAgents as $row) {
+            $name = $parsed[$row["User_Agent"]][$key];
+            if ($name == "") {
+                $name = "Unknown";
+            }
+            if (!isset($counts[$name])) {
+                $counts[$name] = 0;
+            }
+            $counts[$name] += (int)$row["Times"];
+        }
+        arsort($counts);
+
+        $list = [];
+        foreach ($counts as $name => $times) {
+            $list[] = ["name" => $name, "times" => $times];
+        }
+        return $list;
     }
 
     private function Format($row)

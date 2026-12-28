@@ -10,6 +10,7 @@ use Tirian\Config\Environment;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Config\FrameworkConfigProvider;
 use Tirian\Config\Project;
+use Tirian\Database\Connection;
 use Tirian\Debug\Timings;
 use Tirian\DX\Problem;
 use Tirian\DX\Screen;
@@ -20,6 +21,10 @@ use Tirian\Utils\Utils;
 class App
 {
     static $current = null;
+    // when the visitor got the response, only set when something was waiting for that
+    public static $finishedAt = null;
+
+    private static $afterResponse = [];
 
     private $problems = [];
 
@@ -28,6 +33,10 @@ class App
         self::$current = $this;
         set_exception_handler([self::class, "Fail"]);
         register_shutdown_function([Errors::class, "Shutdown"]);
+        // shutdown functions, so crashed requests get there too
+        if (PHP_SAPI != "cli") {
+            register_shutdown_function([self::class, "RunAfterResponse"]);
+        }
 
         // set first so error pages get it too, also replaces php's own version header
         if (PHP_SAPI != "cli") {
@@ -175,6 +184,52 @@ class App
         $code = Harmony::Run($command, $params);
         if (is_int($code) && $code != 0) {
             exit($code);
+        }
+    }
+
+    // for work the visitor shouldn't wait for, the php worker stays busy until it's done
+    static function AfterResponse($callable)
+    {
+        self::$afterResponse[] = $callable;
+    }
+
+    static function RunAfterResponse()
+    {
+        if (count(self::$afterResponse) == 0) {
+            return;
+        }
+        self::$finishedAt = microtime(true);
+        ignore_user_abort(true);
+
+        if (function_exists("fastcgi_finish_request")) {
+            fastcgi_finish_request();
+        } else {
+            // harmony dev's server has no way to close it first, this is as close as it gets
+            while (ob_get_level() > 0) {
+                ob_end_flush();
+            }
+            flush();
+        }
+
+        Connection::RollbackOpen();
+
+        // they can queue more
+        while (count(self::$afterResponse) > 0) {
+            $callable = array_shift(self::$afterResponse);
+            $level = ob_get_level();
+            // returns nothing, so not even an ob_flush gets output to the visitor
+            ob_start(function () {
+                return "";
+            });
+            try {
+                call_user_func($callable);
+            } catch (Throwable $e) {
+                error_log("Tirian: after response: " . $e->getMessage() . " in " . $e->getFile() . ":" . $e->getLine());
+                Errors::Report($e);
+            }
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
         }
     }
 

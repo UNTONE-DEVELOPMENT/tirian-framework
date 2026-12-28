@@ -8,7 +8,7 @@ use Tirian\Utils\Utils;
 class Migrations extends FileRegistry
 {
     // tables owned by framework and plugin migrations, db:generate leaves them out
-    private static $tables = ["Tirian_Phinx", "Tirian_Tasks", "Tirian_Task_Runs"];
+    private static $tables = ["Tirian_Phinx", "Tirian_Tasks", "Tirian_Task_Runs", "Tirian_User_Agents"];
 
     protected static function FrameworkRoot()
     {

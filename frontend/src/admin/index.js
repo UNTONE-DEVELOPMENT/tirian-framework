@@ -11,6 +11,11 @@ const pages = {
     tasks: ShowTasks,
     services: ShowServices,
     errors: ShowErrors,
+    // echarts is big, only this page downloads it
+    cyclone: async (el) => {
+        const { ShowCyclone } = await import("./cyclone.js");
+        ShowCyclone(el);
+    },
 };
 
 StartBase();

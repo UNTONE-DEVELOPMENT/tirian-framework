@@ -1,0 +1,285 @@
+.cyclone {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+
+    .admin__cards {
+        margin-bottom: 0;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    }
+
+    .input,
+    input:not([type="checkbox"]) {
+        width: auto;
+        min-width: 0;
+        background: #2a2a2e;
+        border: none;
+        border-radius: 8px;
+
+        &:focus-visible {
+            outline: 2px solid var(--admin-busy);
+        }
+    }
+
+    .dropdown {
+        min-width: 140px;
+    }
+
+    .cyclone__hidden {
+        display: none;
+    }
+}
+
+.cyclone__filters,
+.cyclone__section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+
+.cyclone__controls,
+.cyclone__head,
+.cyclone__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.cyclone__head h2 {
+    margin-right: auto;
+}
+
+.cyclone__chips:empty {
+    display: none;
+}
+
+.cyclone .cyclone__chip {
+    max-width: 100%;
+    padding: 4px 12px;
+    background: #2a2a2e;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+
+    &:hover {
+        background: #35353a;
+    }
+}
+
+.cyclone__section {
+    position: relative;
+}
+
+.cyclone__message {
+    position: absolute;
+    top: 50%;
+    right: 0;
+    left: 0;
+    text-align: center;
+    pointer-events: none;
+
+    &:empty {
+        display: none;
+    }
+}
+
+.cyclone__loading {
+    opacity: 0.6;
+}
+
+.cyclone__blank {
+    min-height: 160px;
+
+    > .button,
+    .cyclone__graph,
+    .cyclone__small-graph,
+    .cyclone__table,
+    .cyclone__requests,
+    .admin__cards strong,
+    .cyclone__change {
+        visibility: hidden;
+    }
+}
+
+.cyclone__graph {
+    height: 320px;
+}
+
+.cyclone__pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.cyclone__small-graph {
+    height: 240px;
+}
+
+.cyclone__worse {
+    color: var(--admin-bad);
+}
+
+.cyclone__better {
+    color: var(--admin-good);
+}
+
+.cyclone__change.cyclone__worse {
+    color: var(--admin-bad);
+}
+
+.cyclone__change.cyclone__better {
+    color: var(--admin-good);
+}
+
+.cyclone__table,
+.cyclone__requests {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.cyclone__table {
+    overflow-x: auto;
+}
+
+.cyclone__row {
+    display: grid;
+    grid-template-columns: minmax(160px, 1fr) repeat(5, 90px);
+    gap: 12px;
+    min-width: 670px;
+    padding: 8px 12px;
+    font-size: 14px;
+    text-align: right;
+
+    .cyclone__value {
+        text-align: left;
+    }
+}
+
+.cyclone button.cyclone__row {
+    justify-content: stretch;
+    background: none;
+    border: none;
+    border-radius: 8px;
+
+    &:hover {
+        background: #2a2a2e;
+    }
+}
+
+.cyclone__row-head {
+    align-items: end;
+    color: var(--t-fg-dim);
+}
+
+.cyclone .cyclone__sort {
+    justify-content: flex-end;
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 6px;
+    color: inherit;
+    text-align: right;
+
+    &:hover,
+    &.cyclone__sorted {
+        background: none;
+        color: var(--t-fg);
+    }
+
+    &.cyclone__sorted {
+        font-weight: 700;
+    }
+}
+
+.cyclone__value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.cyclone__request {
+    border-radius: 8px;
+
+    &[open] {
+        background: var(--t-bg);
+    }
+
+    summary {
+        display: grid;
+        grid-template-columns: 170px minmax(0, 1fr) 40px 70px;
+        gap: 12px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        font-size: 14px;
+        cursor: pointer;
+
+        &:hover {
+            background: #2a2a2e;
+        }
+    }
+}
+
+.cyclone__fields {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 4px 12px;
+    padding: 8px 12px 12px;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.cyclone__tip {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 280px;
+}
+
+.cyclone__tip-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+
+    span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    b {
+        margin-left: auto;
+    }
+}
+
+.cyclone__swatch {
+    flex-shrink: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+}
+
+@media (max-width: 800px) {
+    .cyclone__pair {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .cyclone__graph {
+        height: 260px;
+    }
+
+    .cyclone__request summary {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+
+        span:first-child {
+            grid-column: 1 / -1;
+        }
+    }
+
+    .cyclone__fields {
+        grid-template-columns: 100px minmax(0, 1fr);
+    }
+}

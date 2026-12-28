@@ -15,6 +15,8 @@ class Response
     public $message = "";
     public $content = [];
     public $alert = null;
+    // the alert of the response that was sent
+    public static $returnedAlert = null;
 
     private static $withoutAlerts = [];
 
@@ -141,6 +143,7 @@ class Response
             header('Content-Type: application/json');
         }
         Timings::FinishAll();
+        self::$returnedAlert = $this->alert;
 
         if (isset($_REQUEST['compress'])) {
             $data = ['_dev' => "Compressed response. Remove 'compress' parameter for human-readable form."];

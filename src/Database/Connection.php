@@ -50,6 +50,22 @@ class Connection
         self::$connection->options(MYSQLI_OPT_INT_AND_FLOAT_NATIVE, 1);
     }
 
+    // a request that died inside a transaction leaves it open, anything written after would vanish with it
+    // doesn't connect when nothing has yet
+    static function RollbackOpen()
+    {
+        if (self::$connection === null) {
+            return;
+        }
+        try {
+            self::$connection->rollback();
+            self::$connection->autocommit(true);
+        } catch (mysqli_sql_exception $e) {
+            // broken beyond that, the next query makes a new one
+            self::$connection = null;
+        }
+    }
+
     // runs a mysqli call, retries once on a new connection when the server went away
     private static function WithReconnect(callable $call)
     {

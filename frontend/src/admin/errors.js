@@ -16,6 +16,16 @@ function Place(error) {
     return error.file + ":" + error.line;
 }
 
+// "Firefox 140, Windows", empty when the user agent says neither
+function Platform(event) {
+    const browser = (event.browser + " " + event.version).trim();
+    return [browser, event.os].filter((part) => part !== "").join(", ");
+}
+
+function Counts(list) {
+    return list.map((entry) => entry.name + " (" + entry.times + ")").join(", ");
+}
+
 function EventDetails(event) {
     const lines = [];
     if (event.url !== "") {
@@ -25,6 +35,9 @@ function EventDetails(event) {
         lines.push("User " + event.user);
     }
     if (event.userAgent !== "") {
+        if (Platform(event) !== "") {
+            lines.push(Platform(event));
+        }
         lines.push(event.userAgent);
     }
     lines.push("", event.trace);
@@ -118,9 +131,13 @@ export function ShowErrors(el) {
             for (const event of events) {
                 const row = D2.CustomPlus("button", "admin__run", { type: "button" }, () => {
                     Time(event.seen);
+                    let bot = "";
                     if (event.bot) {
-                        D2.Text("span", "Bot", "admin__dim");
+                        bot = "Bot";
                     }
+                    // there even when empty, so the browser goes on the line below
+                    D2.Text("span", bot, "admin__dim");
+                    D2.Text("span", Platform(event), "admin__dim");
                 });
                 row.addEventListener("click", () => {
                     for (const other of list.children) {
@@ -168,6 +185,12 @@ export function ShowErrors(el) {
                 });
             });
         });
+        if (error.browsers.length > 0) {
+            panel.append(D2.Div("admin__dim", () => {
+                D2.Text("div", "Browsers: " + Counts(error.browsers));
+                D2.Text("div", "Systems: " + Counts(error.systems));
+            }));
+        }
         if (error.events.length > 0) {
             panel.append(D2.Div("admin__history-split", [list, output]));
             list.children[0].click();

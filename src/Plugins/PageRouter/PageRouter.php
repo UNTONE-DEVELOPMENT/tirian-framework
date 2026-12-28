@@ -21,6 +21,9 @@ class PageRouter extends Plugin
 {
     const HEADER = "X-Tirian-Page";
 
+    // "page", "reload" or "redirect" when a partial request was answered with that
+    public static $answer = null;
+
     private static $fullReload = false;
 
     function Register()
@@ -104,6 +107,7 @@ class PageRouter extends Plugin
 
     private static function Stop($data)
     {
+        self::$answer = $data["route"];
         return new ViewStop(http_response_code(), null, PageData::Encode($data), ["Content-Type" => "application/json"]);
     }
 

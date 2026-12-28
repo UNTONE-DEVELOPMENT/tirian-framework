@@ -17,7 +17,8 @@
         "robmorgan/phinx": "^0.16",
         "riimu/kit-phpencoder": "^2.4",
         "league/commonmark": "^2.6",
-        "symfony/yaml": "^6.4 || ^7.0"
+        "symfony/yaml": "^6.4 || ^7.0",
+        "matomo/device-detector": "^6.6"
     },
     "bin": [
         "bin/harmony"

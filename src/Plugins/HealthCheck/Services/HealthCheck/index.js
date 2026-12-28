@@ -236,7 +236,11 @@ export default class HealthCheck extends Service {
 
         let problem = null;
         try {
-            const response = await fetch(this.config.URL, { signal: AbortSignal.timeout(15000) });
+            const response = await fetch(this.config.URL, {
+                // so analytics don't count it as a visitor
+                headers: { "User-Agent": "TirianHealthBot" },
+                signal: AbortSignal.timeout(15000),
+            });
             await response.body?.cancel();
             // cloudflare can answer a bot with a 403, only real failures count
             if (response.status >= 500) {
