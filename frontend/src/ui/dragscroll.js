@@ -11,7 +11,7 @@ const RELEASE_GRACE = 66; // ms of no movement before release velocity gets pena
 // horizontal scrollers inside the page, a drag that starts on one picks an axis and sticks to it
 const AXIS_LOCK_SELECTOR = "[data-axis-lock]";
 
-const IGNORED_SELECTOR = "input, textarea, select, option, [contenteditable], [data-no-drag-scroll], [dropdown], .dropdown-content, .pswp, .image-cropper-area, .colour-picker-widget";
+const IGNORED_SELECTOR = "input, textarea, select, option, [contenteditable], pre, code, [data-no-drag-scroll], [dropdown], .dropdown-content, .pswp, .image-cropper-area, .colour-picker-widget";
 
 let pointerId = null;
 let target = null; // element being scrolled, or window
@@ -19,6 +19,7 @@ let target = null; // element being scrolled, or window
 let startX = 0;
 let startY = 0;
 let axisLock = false; // gesture started on a horizontal scroller
+let onText = false; // gesture started on text, going sideways selects it instead
 let blockHorizontal = false; // vertical won, keep the scroller from also moving
 let startScroll = 0;
 let lastY = 0;
@@ -82,6 +83,24 @@ function isOnScrollbar(el, e) {
     return e.clientX >= rect.left + el.clientWidth;
 }
 
+// on the letters themselves, not just in an element that has some
+function isOnText(e) {
+    if (e.target.closest("a, button")) return false;
+    if (getComputedStyle(e.target).userSelect === "none") return false;
+
+    const range = document.createRange();
+    for (const node of e.target.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+            if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 function stopCoasting() {
     if (coastFrame !== null) {
         cancelAnimationFrame(coastFrame);
@@ -116,11 +135,19 @@ function onPointerDown(e) {
     startX = e.clientX;
     startY = e.clientY;
     axisLock = !!e.target.closest(AXIS_LOCK_SELECTOR);
+    onText = isOnText(e);
     lastY = e.clientY;
     startScroll = getScroll(scrollTarget);
     lastMoveTime = e.timeStamp;
     lastMovementTime = e.timeStamp;
     accumulatedTime = 0;
+}
+
+// double click and drag selects word by word, pointerdown doesn't know about double clicks
+function onMouseDown(e) {
+    if (e.detail > 1 && onText) {
+        pointerId = null;
+    }
 }
 
 function onPointerMove(e) {
@@ -129,10 +156,10 @@ function onPointerMove(e) {
     if (!dragging) {
         const movedY = Math.abs(e.clientY - startY);
 
-        if (axisLock) {
+        if (axisLock || onText) {
             const movedX = Math.abs(e.clientX - startX);
             if (movedX >= DRAG_THRESHOLD && movedX > movedY) {
-                // horizontal, the scroller owns this gesture so the page stays put
+                // horizontal, the scroller or the selection owns this gesture so the page stays put
                 pointerId = null;
                 return;
             }
@@ -256,6 +283,7 @@ export function InitDragScroll() {
     initialised = true;
 
     window.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("mousedown", onMouseDown);
     window.addEventListener("pointermove", onPointerMove, { passive: false });
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);

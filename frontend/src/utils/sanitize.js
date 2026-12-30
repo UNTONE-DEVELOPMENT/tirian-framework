@@ -11,11 +11,37 @@ const ATTRIBUTES = [
     "border", "colspan", "rowspan", "class", "style",
 ];
 
+// what style="" can have. nothing that moves things, a link with position: fixed could cover the whole page
+const STYLES = [
+    "color", "background", "background-color", "opacity",
+    "font-family", "font-size", "font-style", "font-weight", "letter-spacing", "line-height", "word-spacing",
+    "text-align", "text-decoration", "vertical-align",
+    "width", "min-width", "max-width", "height", "min-height", "max-height", "overflow",
+    "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
+    "border", "border-top", "border-right", "border-bottom", "border-left",
+    "border-color", "border-style", "border-width", "border-radius",
+];
+
 // iframes only get through with embeds on, and only from these
 const EMBED_HOSTS = ["www.youtube-nocookie.com", "www.youtube.com", "youtube.com", "player.vimeo.com"];
 const EMBED_ATTRIBUTES = ["allow", "allowfullscreen", "frameborder", "referrerpolicy"];
 
 let hooked = false;
+
+// the browser reads it, so there's no odd way of writing something that gets past the list
+function CleanStyle(text) {
+    const style = document.createElement("span").style;
+    style.cssText = text;
+
+    const clean = document.createElement("span").style;
+    for (const name of STYLES) {
+        const value = style.getPropertyValue(name);
+        if (value !== "") {
+            clean.setProperty(name, value);
+        }
+    }
+    return clean.cssText;
+}
 
 // added once, adding them per call stacks them up
 function Hook() {
@@ -35,6 +61,16 @@ function Hook() {
         }
         if (!allowed) {
             node.parentNode.removeChild(node);
+        }
+    });
+
+    DOMPurify.addHook("uponSanitizeAttribute", (node, data) => {
+        if (data.attrName !== "style") {
+            return;
+        }
+        data.attrValue = CleanStyle(data.attrValue);
+        if (data.attrValue === "") {
+            data.keepAttr = false;
         }
     });
 

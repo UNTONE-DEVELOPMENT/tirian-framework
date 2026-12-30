@@ -41,6 +41,10 @@ class App
         // set first so error pages get it too, also replaces php's own version header
         if (PHP_SAPI != "cli") {
             header("X-Powered-By: Tirian (https://tirian.cc)");
+            // pages can send their own or take these out with header_remove
+            header("X-Content-Type-Options: nosniff");
+            header("X-Frame-Options: SAMEORIGIN");
+            header("Referrer-Policy: strict-origin-when-cross-origin");
         }
 
         $root = Project::Root();

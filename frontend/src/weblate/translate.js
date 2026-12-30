@@ -150,6 +150,8 @@ function navigateSite(path) {
     if (!path.startsWith("/")) {
         path = "/" + path;
     }
+    // "//another.site" isn't a path
+    if (new URL(path, window.location.origin).origin !== window.location.origin) return;
     // no /translate inside /translate
     if (path.startsWith("/translate") || path.startsWith("/tirian/translate")) return;
     siteFrame.src = path;

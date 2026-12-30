@@ -4,6 +4,7 @@ namespace Tirian\RouteExtensions;
 
 use RuntimeException;
 use Tirian\Plugins\PageRouter\PageRouter;
+use Tirian\Plugins\Session\Session;
 use Tirian\RouteExtension;
 
 class Cache extends RouteExtension
@@ -24,6 +25,10 @@ class Cache extends RouteExtension
         $visibility = "public";
         // half a page, a cdn would hand it to everyone
         if (PageRouter::IsPartial()) {
+            $visibility = "private";
+        }
+        // their csrf token and permissions are in it
+        if (Session::IsEnabled() && !Session::IsBlocked() && Session::LoggedIn()) {
             $visibility = "private";
         }
         header("Cache-Control: " . $visibility . ", max-age=" . $seconds);

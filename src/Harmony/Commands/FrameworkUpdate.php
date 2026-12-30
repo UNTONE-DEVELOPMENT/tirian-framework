@@ -44,7 +44,8 @@ class FrameworkUpdate extends HarmonyCommand
 
         $constraint = "tirian/framework:~" . ltrim($newest, "v");
         echo "composer require $constraint\n";
-        $code = Shell::Run("composer require " . escapeshellarg($constraint) . " --no-interaction", $root, function ($line) {
+        // a release can need newer packages than the site has locked
+        $code = Shell::Run("composer require " . escapeshellarg($constraint) . " --with-dependencies --no-interaction", $root, function ($line) {
             echo "  " . $line . "\n";
         });
 

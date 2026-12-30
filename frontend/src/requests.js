@@ -117,7 +117,9 @@ function cacheKey(method, url, data, options = {}) {
     if (data != null) {
         dataKey = JSON.stringify(data);
     }
-    let key = `${method}:${url}:${dataKey}`;
+    // a bit of the csrf token, so another account doesn't get this one's answers
+    const session = (getCsrfToken() ?? "").slice(0, 8);
+    let key = `${session}:${method}:${url}:${dataKey}`;
     for (const fn of hooksFor("cacheKey", options)) {
         const next = fn(key, { method, url, data });
         if (typeof next === "string") {

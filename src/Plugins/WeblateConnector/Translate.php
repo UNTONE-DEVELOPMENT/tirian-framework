@@ -7,6 +7,7 @@ use Tirian\Database\Connection;
 use Tirian\Frontend\Assets;
 use Tirian\Frontend\View;
 use Tirian\Plugins\Memcache\Memcache;
+use Tirian\Plugins\Session\Session;
 use Tirian\Plugins\Translations\Translations;
 use Tirian\Registries\Views;
 use Tirian\Routing;
@@ -77,6 +78,8 @@ class Translate
         $seen = [];
         foreach (Connection::execSimpleSelect("SELECT `Message_ID`, `Path` FROM `Tirian_Weblate_Seen` ORDER BY `Last_Seen` DESC") as $row) {
             $id = $row['Message_ID'];
+            // ones from before RecordSeen checked this
+            if (Session::SafePath($row['Path']) === null) continue;
             if (!isset($seen[$id])) $seen[$id] = [];
             if (count($seen[$id]) >= self::$maxSeen) continue;
             $seen[$id][] = $row['Path'];
@@ -350,7 +353,7 @@ class Translate
         if (!WeblateConnector::TranslateMode()) {
             return new Response(false, "Not in translate mode");
         }
-        if (!is_string($path) || !str_starts_with($path, "/") || strlen($path) > 255) {
+        if (Session::SafePath($path) === null || strlen($path) > 255) {
             return new Response(false, "Bad path");
         }
         if (!is_array($ids)) {
@@ -376,6 +379,16 @@ class Translate
             SELECT `Message_ID`, ? FROM `Tirian_Weblate_Units` WHERE `Message_ID` IN ($placeholders)
             ON DUPLICATE KEY UPDATE `Last_Seen` = CURRENT_TIMESTAMP",
             "s" . str_repeat("s", count($valid)), array_merge([$path], $valid));
+
+        // anyone can call this, so only the ones that get used are kept
+        Connection::execOperation(
+            "DELETE `Old` FROM `Tirian_Weblate_Seen` `Old`
+            JOIN (
+                SELECT `Message_ID`, `Path`, ROW_NUMBER() OVER (PARTITION BY `Message_ID` ORDER BY `Last_Seen` DESC) AS `Place`
+                FROM `Tirian_Weblate_Seen` WHERE `Message_ID` IN ($placeholders)
+            ) `Ranked` ON `Ranked`.`Message_ID` = `Old`.`Message_ID` AND `Ranked`.`Path` = `Old`.`Path`
+            WHERE `Ranked`.`Place` > ?",
+            str_repeat("s", count($valid)) . "i", array_merge($valid, [self::$maxSeen]));
 
         return new Response(true, "");
     }

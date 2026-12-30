@@ -16,7 +16,7 @@
         "ezyang/htmlpurifier": "^4.19",
         "robmorgan/phinx": "^0.16",
         "riimu/kit-phpencoder": "^2.4",
-        "league/commonmark": "^2.6",
+        "league/commonmark": "^2.11.1",
         "symfony/yaml": "^6.4 || ^7.0",
         "matomo/device-detector": "^6.6"
     },
