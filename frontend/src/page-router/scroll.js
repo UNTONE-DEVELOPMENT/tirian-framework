@@ -92,15 +92,15 @@ export function Stage(page, oldPage) {
     }
 
     page.classList.add("page-staging");
-    page.style.setProperty("--page-width", rect.width + "px");
-    page.style.setProperty("--page-height", Math.min(rect.height, window.innerHeight) + "px");
+    page.style.setProperty("--page-staging-width", rect.width + "px");
+    page.style.setProperty("--page-staging-height", Math.min(rect.height, window.innerHeight) + "px");
     return above;
 }
 
 export function Unstage(page) {
     page.classList.remove("page-staging");
-    page.style.removeProperty("--page-width");
-    page.style.removeProperty("--page-height");
+    page.style.removeProperty("--page-staging-width");
+    page.style.removeProperty("--page-staging-height");
 }
 
 // scrolls the hidden page to where it's going to be, so what's on screen can load first
