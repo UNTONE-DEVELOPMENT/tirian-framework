@@ -14,6 +14,8 @@ export class Tirian {
     svelte = {};
     // scrolls the page by dragging it, see ui/dragscroll.js
     dragScroll = false;
+    // { top, bottom, scroller, keep, media }, hides bars while scrolling down, see ui/hide-bars.js
+    hideBars = null;
 
     Start() {
         const timing = new Timings("MountIslands");
@@ -23,6 +25,9 @@ export class Tirian {
         StartBase();
         if (this.dragScroll === true) {
             import("./ui/dragscroll.js").then((module) => module.InitDragScroll());
+        }
+        if (this.hideBars !== null) {
+            import("./ui/hide-bars.js").then((module) => module.InitHideBars(this.hideBars));
         }
         StartPageRouter();
     }
