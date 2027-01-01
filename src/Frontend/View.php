@@ -14,6 +14,7 @@ use Tirian\Plugins\OauthLogin\OauthLogin;
 use Tirian\Plugins\PageRouter\PageRouter;
 use Tirian\Plugins\Registration\Registration;
 use Tirian\Plugins\Session\Session;
+use Tirian\Plugins\UntoneLogin\UntoneLogin;
 use Tirian\Plugins\Translations\Translations;
 use Tirian\Plugins\WeblateConnector\WeblateConnector;
 use Tirian\Registries\Layouts;
@@ -84,6 +85,7 @@ class View
             return;
         }
         OauthLogin::RememberPage();
+        UntoneLogin::RememberPage();
     }
 
     // a cookie would end up in a cache, or stop the page from being cached

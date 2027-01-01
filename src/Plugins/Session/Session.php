@@ -6,6 +6,7 @@ use RuntimeException;
 use Tirian\Config\FrameworkConfig;
 use Tirian\Plugin;
 use Tirian\Plugins\Session\DataControllers\TirianSessions;
+use Tirian\Plugins\UntoneLogin\UntoneLogin;
 use Tirian\Registries\DataControllers;
 use Tirian\Registries\Migrations;
 use Tirian\Registries\RouteExtensions;
@@ -119,6 +120,44 @@ class Session extends Plugin
     static function SwitchTo($id)
     {
         return self::Instance()->Activate($id);
+    }
+
+    // the session of sessions, one id shared by every account on this browser. made the first time something asks
+    // null when logged out, or with a bearer token
+    static function Sos()
+    {
+        $plugin = self::Instance();
+        if ($plugin->Row() === null || $plugin->bearer) {
+            return null;
+        }
+
+        $keys = array_column($plugin->sessions, "Key");
+        $sos = TirianSessions::GetSos($keys);
+        if ($sos === null) {
+            $sos = bin2hex(random_bytes(32));
+        }
+        TirianSessions::SetSos($keys, $sos);
+        return $sos;
+    }
+
+    // user ids still logged in on the browser a Sos() came from, asking counts as using them
+    static function SosAccounts($sos)
+    {
+        $plugin = self::Instance();
+        $expires = time() + FrameworkConfig::Get("SESSION_LIFETIME");
+
+        $ids = [];
+        foreach (TirianSessions::ForSos($sos) as $row) {
+            if (!$plugin->CanUse($row["User_ID"])) {
+                continue;
+            }
+            if (strtotime($row["Expires"]) < $expires - 86400) {
+                TirianSessions::SetExpires($row["Key"], $expires);
+            }
+            $ids[] = (int)$row["User_ID"];
+        }
+        sort($ids);
+        return $ids;
     }
 
     // everywhere the active user is logged in: ID, IP, User_Agent, Date, Last_Used, Current
@@ -293,6 +332,10 @@ class Session extends Plugin
     // the site can say no to someone who's logged in already, like when they get banned
     private function CanUse($userId)
     {
+        // logged out on untone, apps have their own session
+        if (UntoneLogin::IsEnabled() && !$this->bearer && !UntoneLogin::HasUser((int)$userId)) {
+            return false;
+        }
         if ($this->Option("can_use") === null) {
             return true;
         }
@@ -318,6 +361,10 @@ class Session extends Plugin
         if ($cookie == "") {
             $header = $_SERVER['HTTP_AUTHORIZATION'] ?? "";
             if (preg_match('/^Bearer\s+(\S+)$/', $header, $match) && $this->IsKey($match[1])) {
+                // a browser's key would skip asking untone this way. those are hex, apps' aren't
+                if (UntoneLogin::IsEnabled() && ctype_xdigit($match[1])) {
+                    return [];
+                }
                 $this->bearer = true;
                 return [$match[1]];
             }
@@ -389,6 +436,12 @@ class Session extends Plugin
             throw new RuntimeException("Already logged into " . $this->MaxAccounts() . " accounts, check Session::CanAddAccount() first");
         }
 
+        // before the old session is gone, it might be the only one that knows
+        $sos = null;
+        if ($this->MaxAccounts() > 1 && !$this->bearer && count($this->sessions) > 0) {
+            $sos = TirianSessions::GetSos(array_column($this->sessions, "Key"));
+        }
+
         // the same account logging in again replaces its old session, so does anyone when there's only one
         $others = [];
         foreach ($this->sessions as $session) {
@@ -412,6 +465,9 @@ class Session extends Plugin
             "User_Agent" => $this->UserAgent(),
         ];
         TirianSessions::Create($row);
+        if ($sos !== null) {
+            TirianSessions::SetSos([$row["Key"]], $sos);
+        }
 
         $row["Raw_Key"] = $key;
         $this->sessions = array_merge([$row], $others);

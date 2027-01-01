@@ -34,6 +34,40 @@ class TirianSessions extends DataController
         );
     }
 
+    // null when none of these have one
+    static function GetSos($keys)
+    {
+        $placeholders = implode(", ", array_fill(0, count($keys), "?"));
+        $rows = Connection::execSelect(
+            "SELECT Sos FROM Tirian_Sessions WHERE `Key` IN ($placeholders) AND Sos IS NOT NULL LIMIT 1",
+            str_repeat("s", count($keys)),
+            $keys
+        );
+        if (count($rows) == 0) {
+            return null;
+        }
+        return $rows[0]["Sos"];
+    }
+
+    static function SetSos($keys, $sos)
+    {
+        $placeholders = implode(", ", array_fill(0, count($keys), "?"));
+        Connection::execOperation(
+            "UPDATE Tirian_Sessions SET Sos = ? WHERE `Key` IN ($placeholders)",
+            str_repeat("s", count($keys) + 1),
+            array_merge([$sos], $keys)
+        );
+    }
+
+    static function ForSos($sos)
+    {
+        return Connection::execSelect(
+            "SELECT `Key`, User_ID, Expires FROM Tirian_Sessions WHERE Sos = ? AND Expires > ?",
+            "ss",
+            [$sos, date("Y-m-d H:i:s")]
+        );
+    }
+
     static function SetLastUsed($key, $time, $ip, $userAgent)
     {
         Connection::execOperation(
