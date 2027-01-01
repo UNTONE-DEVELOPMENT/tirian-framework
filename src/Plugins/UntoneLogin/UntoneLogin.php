@@ -103,9 +103,14 @@ class UntoneLogin extends Plugin
     }
 
     // logs into another account of this browser, takes an id from Accounts(). answers with where to go
-    static function SwitchTo($id)
+    // that's $next, or the last opened page, which can be from another tab
+    static function SwitchTo($id, $next = null)
     {
         $plugin = self::Instance();
+        if ($next !== null) {
+            Session::RememberPath($next);
+        }
+
         $account = $plugin->FindAccount($id);
         if ($account === null) {
             return new Response(true, "ok", ["next" => "/login"]);
@@ -132,7 +137,7 @@ class UntoneLogin extends Plugin
     }
 
     // /login sends the visitor to untone
-    // ?add logs into another account, ?manage=id is where they log out of one
+    // ?add logs into another account, ?manage=id is where they log out of one, ?register starts on the sign up page
     static function Login()
     {
         $plugin = self::Instance();
@@ -170,6 +175,8 @@ class UntoneLogin extends Plugin
         } elseif (isset($_GET["manage"])) {
             $query["manage"] = (string)(int)$_GET["manage"];
             $state = $state . ".picked";
+        } elseif (isset($_GET["register"])) {
+            $query["register"] = 1;
         }
         $query["state"] = $state;
 

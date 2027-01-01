@@ -12,8 +12,8 @@ class Builder
 {
     const ARTIFACT = "app.tar.gz";
 
-    // $onLine gets the output, null prints it
-    static function Build($onLine = null)
+    // $onLine gets the output, null prints it. $keepOld leaves the files of older builds where they are
+    static function Build($onLine = null, $keepOld = false)
     {
         Vite::Check();
         if ($onLine === null) {
@@ -22,7 +22,11 @@ class Builder
             };
         }
 
-        $code = Shell::Run(Vite::Command("build"), Vite::Dir(), $onLine, array_merge(getenv(), Vite::Env()));
+        $env = array_merge(getenv(), Vite::Env());
+        if ($keepOld) {
+            $env["TIRIAN_KEEP_OLD"] = "1";
+        }
+        $code = Shell::Run(Vite::Command("build"), Vite::Dir(), $onLine, $env);
         if ($code != 0) {
             throw new RuntimeException("Frontend build failed (exit code $code)");
         }

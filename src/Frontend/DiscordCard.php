@@ -40,7 +40,7 @@ class DiscordCard
     }
 
     // the title with a small image on the right. $info goes in a row under it, $quote is a longer text like a bio
-    function Header($title, $url, $info = [], $quote = "", $image = null, $alt = "")
+    function Header($title, $url, $info = [], $quote = "", $image = null, $alt = "", $text = "")
     {
         $this->parts[] = [
             "is" => "header",
@@ -50,6 +50,7 @@ class DiscordCard
             "quote" => trim((string)$quote),
             "image" => $image,
             "alt" => $alt,
+            "text" => trim((string)$text),
         ];
     }
 
@@ -97,10 +98,33 @@ class DiscordCard
         $this->parts[] = ["is" => "list", "lines" => $lines, "between" => " · "];
     }
 
+    function LinkList($links)
+    {
+        $lines = [];
+        foreach ($links as $link) {
+            $line = "- " . self::Link($link["text"], $link["url"]);
+            if (($link["after"] ?? "") !== "") {
+                $line .= " " . self::Escape($link["after"]);
+            }
+            $lines[] = $line;
+        }
+        $this->parts[] = ["is" => "list", "lines" => $lines, "between" => "\n"];
+    }
+
     // discord's markdown, use Escape() on anything a user wrote
     function Text($text)
     {
         $this->parts[] = ["is" => "text", "text" => (string)$text];
+    }
+
+    // unlike Text this can be left out when the card is too big
+    function LongText($text)
+    {
+        $lines = [];
+        if (trim((string)$text) !== "") {
+            $lines[] = $text;
+        }
+        $this->parts[] = ["is" => "list", "lines" => $lines, "between" => "\n"];
     }
 
     // small and grey, markdown too
@@ -148,7 +172,34 @@ class DiscordCard
     // for Text and Small
     static function Link($text, $url)
     {
-        return "[" . self::Escape($text) . "](" . Embed::Absolute($url) . ")";
+        return "[" . self::LinkText($text) . "](" . Embed::Absolute($url) . ")";
+    }
+
+    // discord ignores \ in here, so a name like ](https://evil.site)[ could change where the link goes
+    private static function LinkText($text)
+    {
+        $text = (string)$text;
+        $open = 0;
+        $safe = !str_contains($text, "](");
+        foreach (str_split($text) as $character) {
+            if ($character === "[") {
+                $open++;
+            }
+            if ($character === "]") {
+                $open--;
+            }
+            if ($open < 0) {
+                $safe = false;
+            }
+        }
+        if ($open !== 0) {
+            $safe = false;
+        }
+
+        if (!$safe) {
+            return str_replace(["[", "]"], ["(", ")"], $text);
+        }
+        return $text;
     }
 
     // discord shows it in everyone's own language and timezone, takes a unix time
@@ -294,6 +345,9 @@ class DiscordCard
     private static function RenderHeader($part)
     {
         $lines = ["## " . self::Link($part["title"], $part["url"])];
+        if ($part["text"] !== "") {
+            $lines[] = $part["text"];
+        }
         if (count($part["info"]) > 0) {
             $info = array_map([self::class, "Escape"], $part["info"]);
             $info[0] = "**" . $info[0] . "**";

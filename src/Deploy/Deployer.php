@@ -220,7 +220,7 @@ class Deployer
         self::Step("composer install --no-dev --optimize-autoloader --no-interaction");
 
         if ($file !== null) {
-            self::Step("tar -xzf " . escapeshellarg($file) . " -C " . escapeshellarg($root));
+            self::Unpack($file);
             // services run on the server, so their packages are installed here, nothing is built
             if (count(Services::GetAll()) > 0) {
                 self::Step("bun install --frozen-lockfile --production", $root);
@@ -275,9 +275,21 @@ class Deployer
 
         self::Step("bun install --frozen-lockfile", Utils::GetRootPath());
 
+        // the site is still up, so the old files have to stay
         Builder::Build(function ($line) {
             self::Log("    " . $line);
-        });
+        }, true);
+    }
+
+    // pages use the new files as soon as the manifest is there, so it goes last and all at once
+    // a file that's asked for too early is a 404, and browsers can hold on to that for weeks
+    private static function Unpack($file)
+    {
+        $tar = escapeshellarg($file);
+        $manifest = "public/dist/.vite/manifest.json";
+
+        self::Step("tar -xzf " . $tar . " --exclude=" . $manifest);
+        self::Step("tar -xzOf " . $tar . " " . $manifest . " > " . $manifest . ".new && mv " . $manifest . ".new " . $manifest);
     }
 
     // maintenance is on only while migrations run, a failure leaves it on

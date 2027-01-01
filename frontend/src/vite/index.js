@@ -408,6 +408,10 @@ export async function tirian(overrides = {}, modify = null) {
         emptyOutDir = false;
         assetFileNames = DevAssetFileNames;
     }
+    // building on the server, while people are using the old one
+    if (process.env.TIRIAN_KEEP_OLD === "1") {
+        emptyOutDir = false;
+    }
 
     const chunks = chunkGroups(input.index, Object.values(pluginEntries()));
     plugins.push(chunks.plugin);

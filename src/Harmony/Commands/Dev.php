@@ -107,7 +107,8 @@ class Dev extends HarmonyCommand
         try {
             $router = dirname(Utils::GetFrameworkPath()) . "/bin/router.php";
             $php = "exec " . Shell::PhpBinary() . " -S 127.0.0.1:" . $phpPort . " -t " . escapeshellarg(Utils::GetRootPath() . "/public") . " " . escapeshellarg($router);
-            $this->Start("php", self::CYAN, $php, Utils::GetRootPath());
+            // without workers php hangs when a service it waits for loads a page
+            $this->Start("php", self::CYAN, $php, Utils::GetRootPath(), ["PHP_CLI_SERVER_WORKERS" => 4]);
             $this->entries = $this->ViewEntries();
             $this->migrationFiles = $this->MigrationFiles();
             $this->Say("Waiting for the first build", self::GREY);
@@ -454,7 +455,7 @@ class Dev extends HarmonyCommand
             return;
         }
 
-        $line = preg_replace('/^\[\w{3} \w{3} [\d ]\d [\d:]{8} \d{4}\] /', "", $line);
+        $line = preg_replace('/^(\[\d+\] )?\[\w{3} \w{3} [\d ]\d [\d:]{8} \d{4}\] /', "", $line);
         $color = null;
         if (preg_match('/^(PHP )?(Fatal|Parse|Core|Compile|Recoverable fatal) error: /', $line) || preg_match('/ \[5\d\d\]: /', $line)) {
             $color = self::RED;

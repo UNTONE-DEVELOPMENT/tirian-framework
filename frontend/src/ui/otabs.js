@@ -120,10 +120,10 @@ function ClearFadeOut(tab) {
 }
 
 // the class is taken off afterwards so the next switch can restart it
-function FadeIn(tab, duration) {
+function FadeIn(tab, container, duration) {
     clearTimeout(tab._otabInTimer);
     tab.classList.remove("otab-animate-in");
-    void tab.offsetWidth;
+    container.style.setProperty("--new-panel-height", tab.offsetHeight + "px");
     tab.classList.add("otab-animate-in");
     tab._otabInTimer = setTimeout(() => {
         tab.classList.remove("otab-animate-in");
@@ -187,7 +187,7 @@ function LoadContainer(container) {
     function ShowTab(tab, fade) {
         tab.classList.remove("otab-hidden");
         if (fade) {
-            FadeIn(tab, duration);
+            FadeIn(tab, container, duration);
         }
     }
 
@@ -210,6 +210,14 @@ function LoadContainer(container) {
             const outgoing = tabs.find(tab => tab.getAttribute("otab-name") === lastTab);
             const stays = outgoing === sidebar && !isMobile;
             if (outgoing && !stays && !outgoing.classList.contains("otab-hidden")) {
+                // going back to an earlier tab slides the other way
+                let direction = 1;
+                if (tabs.findIndex(tab => tab.getAttribute("otab-name") === tabName) < tabs.indexOf(outgoing)) {
+                    direction = -1;
+                }
+                container.style.setProperty("--otab-direction", direction);
+                container.style.setProperty("--previous-panel-height", outgoing.offsetHeight + "px");
+
                 if (FadeOut(outgoing, duration)) {
                     fadingOut = outgoing;
                 }

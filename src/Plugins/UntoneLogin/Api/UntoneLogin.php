@@ -15,6 +15,6 @@ class UntoneLogin extends ApiRoutes
     #[API(path: 'switch', route: ['sameOrigin', 'rateLimit' => [30, 60]])]
     function SwitchAccount()
     {
-        return Plugin::SwitchTo((string)($_POST["id"] ?? ""));
+        return Plugin::SwitchTo((string)($_POST["id"] ?? ""), $_POST["next"] ?? null);
     }
 }

@@ -19,6 +19,22 @@
         }
     }
 
+    @keyframes otab-slide-away {
+        100% {
+            transform: translateX(calc(var(--otab-direction) * -100%));
+        }
+    }
+
+    @keyframes otab-slide-in {
+        0% {
+            height: var(--previous-panel-height);
+            transform: translateX(calc(var(--otab-direction) * 100%));
+        }
+        100% {
+            height: var(--new-panel-height);
+        }
+    }
+
     .otab-hidden {
         display: none !important;
     }
@@ -37,5 +53,23 @@
         margin: 0 !important;
         box-sizing: border-box !important;
         pointer-events: none !important;
+    }
+
+    [otab-slide] {
+        position: relative;
+
+        &:has(> .otab-animate-in) {
+            overflow: clip;
+        }
+
+        > .otab-animate-in {
+            box-sizing: border-box;
+            overflow: clip;
+            animation-name: otab-slide-in;
+        }
+
+        > .otab-animate-away {
+            animation-name: otab-slide-away;
+        }
     }
 }
