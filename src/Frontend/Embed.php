@@ -29,6 +29,9 @@ class Embed
     static $url = null;
     static $type = "website";
     static $siteName = null;
+    // the bar next to previews on discord, like "#ff0000"
+    static $color = null;
+    static $discordCard = null;
 
     static function SetTitle($title)
     {
@@ -122,6 +125,17 @@ class Embed
         self::$siteName = $name;
     }
 
+    static function SetColor($color)
+    {
+        self::$color = $color;
+    }
+
+    // a DiscordCard, discord shows it instead of everything else
+    static function SetDiscordCard($card)
+    {
+        self::$discordCard = $card;
+    }
+
     static function Absolute($url)
     {
         if (preg_match('#^[a-z]+://#i', $url)) {
@@ -204,6 +218,7 @@ class Embed
             $tags[] = ["property", "og:image:alt", self::$imageAlt];
         }
         $tags = array_merge($tags, self::ArticleTags());
+        $tags[] = ["name", "theme-color", self::$color];
         $tags[] = ["name", "twitter:card", $card];
         $tags[] = ["name", "twitter:title", self::$title];
         $tags[] = ["name", "twitter:description", self::$description];
@@ -220,6 +235,10 @@ class Embed
         }
         if (self::$ld !== null) {
             $html .= '<script type="application/ld+json">' . PageData::Encode(self::$ld) . "</script>\n";
+        }
+        // discord goes back to the tags above without one
+        if (self::$discordCard !== null) {
+            $html .= self::$discordCard->Tag();
         }
         return $html;
     }
