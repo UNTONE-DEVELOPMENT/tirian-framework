@@ -127,6 +127,12 @@ class DiscordCard
         $this->parts[] = ["is" => "list", "lines" => $lines, "between" => "\n"];
     }
 
+    // markdown with a small image on the right
+    function Section($text, $image)
+    {
+        $this->parts[] = ["is" => "section", "text" => $text, "image" => $image];
+    }
+
     // small and grey, markdown too
     function Small($text)
     {
@@ -302,6 +308,13 @@ class DiscordCard
         foreach ($parts as $part) {
             if ($part["is"] == "header") {
                 $components[] = self::RenderHeader($part);
+            }
+            if ($part["is"] == "section") {
+                $components[] = [
+                    "type" => 9,
+                    "components" => [["type" => 10, "content" => $part["text"]]],
+                    "accessory" => ["type" => 11] + self::Media($part["image"], ""),
+                ];
             }
             if ($part["is"] == "text" && trim($part["text"]) !== "") {
                 $components[] = ["type" => 10, "content" => $part["text"]];
